@@ -323,9 +323,8 @@
     <div class="login-title">Dashboard Tempahan</div>
     <div class="login-sub">Institut Teknologi Unggas<br>Unit Penetasan — Akses Terhad</div>
     <div class="login-error" id="loginError"></div>
-    <input class="login-field" type="text"     id="loginUser" placeholder="👤  Username" autocomplete="username">
-    <input class="login-field" type="password" id="loginPass" placeholder="🔒  Password" autocomplete="current-password">
-    <button class="login-btn" id="loginBtn" onclick="doLogin()">🔐 Log Masuk</button>
+    <div id="gBtn" style="display:flex;justify-content:center;min-height:44px;margin:6px 0 4px"></div>
+    <div class="login-footer-text" style="margin-bottom:8px">Log masuk dengan akaun Google yang dibenarkan sahaja.</div>
     <div class="login-footer-text">© Institut Teknologi Unggas · Sistem Tempahan Produk Unggas</div>
   </div>
 </div>
@@ -591,6 +590,7 @@
   </div>
 </div>
 
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
 // ══════════════════════════════════════════════
 //  CONFIG — tukar URL ni kepada GAS /exec URL
@@ -702,40 +702,26 @@ if ('serviceWorker' in navigator) {
 function isLoggedIn() { return sessionStorage.getItem(SESSION_KEY) === 'ok' && !!sessionStorage.getItem(TOKEN_KEY); }
 
 window.onload = function() {
+  initGoogleLogin();
   if (isLoggedIn()) {
     document.getElementById('loginScreen').classList.add('hidden');
     loadAllData();
-  } else {
-    setTimeout(function() { document.getElementById('loginUser').focus(); }, 150);
   }
-  document.getElementById('loginPass').addEventListener('keydown', function(e) { if (e.key === 'Enter') doLogin(); });
-  document.getElementById('loginUser').addEventListener('keydown', function(e) { if (e.key === 'Enter') document.getElementById('loginPass').focus(); });
 };
 
-function doLogin() {
-  var username = document.getElementById('loginUser').value.trim();
-  var password = document.getElementById('loginPass').value;
-  var errEl    = document.getElementById('loginError');
-  var btnEl    = document.getElementById('loginBtn');
+var GOOGLE_CLIENT_ID = '33569332646-7iheshen1n91soshvl4ctahe7h6jo2na.apps.googleusercontent.com';
+
+// Log masuk Google: ID token dihantar ke GAS (POST text/plain); GAS sahkan token + senarai e-mel dibenarkan
+function googleLoginCb(resp) {
+  var errEl = document.getElementById('loginError');
   errEl.classList.remove('show');
-
-  if (!username || !password) {
-    errEl.textContent = '⚠️ Sila masukkan username dan password.';
-    errEl.classList.add('show'); return;
-  }
-  btnEl.disabled = true; btnEl.textContent = '⏳ Mengesahkan...';
-
-  // ← DULU: google.script.run.checkLogin(username, password)
-  // ← SEKARANG: fetch ke GAS dengan ?action=checkLogin
-  // POST (text/plain, tanpa preflight) — kata laluan tidak lagi berada dalam URL
   fetch(GAS_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'checkLogin', username: username, password: password })
+      body: JSON.stringify({ action: 'googleLogin', credential: resp.credential })
     })
     .then(function(r) { return r.json(); })
     .then(function(res) {
-      btnEl.disabled = false; btnEl.textContent = '🔐 Log Masuk';
       if (res.success) {
         sessionStorage.setItem(SESSION_KEY, 'ok');
         if (res.token) sessionStorage.setItem(TOKEN_KEY, res.token);
@@ -743,17 +729,29 @@ function doLogin() {
         ls.classList.add('fade-out');
         setTimeout(function() { ls.classList.add('hidden'); loadAllData(); }, 400);
       } else {
-        errEl.textContent = '⚠️ ' + (res.error || 'Username atau password salah.');
+        errEl.textContent = '⚠️ ' + (res.error || 'Akaun Google ini tidak dibenarkan.');
         errEl.classList.add('show');
-        document.getElementById('loginPass').value = '';
-        document.getElementById('loginPass').focus();
       }
     })
     .catch(function(err) {
-      btnEl.disabled = false; btnEl.textContent = '🔐 Log Masuk';
       errEl.textContent = '❌ Ralat sambungan: ' + err.message;
       errEl.classList.add('show');
     });
+}
+
+function initGoogleLogin() {
+  var t = 0, iv = setInterval(function() {
+    if (window.google && google.accounts && google.accounts.id) {
+      clearInterval(iv);
+      google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: googleLoginCb });
+      google.accounts.id.renderButton(document.getElementById('gBtn'), { theme: 'outline', size: 'large', text: 'signin_with', locale: 'ms', width: 280 });
+    } else if (++t > 60) {
+      clearInterval(iv);
+      var e = document.getElementById('loginError');
+      e.textContent = '⚠️ Google Sign-In tidak dapat dimuatkan. Semak sambungan internet.';
+      e.classList.add('show');
+    }
+  }, 100);
 }
 
 function doLogout() { document.getElementById('logoutModal').classList.add('open'); }
@@ -762,13 +760,11 @@ function confirmLogout() {
   sessionStorage.removeItem(SESSION_KEY);
   sessionStorage.removeItem(TOKEN_KEY);
   document.getElementById('logoutModal').classList.remove('open');
+  try { google.accounts.id.disableAutoSelect(); } catch (e) {}
   var ls = document.getElementById('loginScreen');
   ls.classList.remove('hidden');
   ls.classList.remove('fade-out');
-  document.getElementById('loginUser').value = '';
-  document.getElementById('loginPass').value = '';
   document.getElementById('loginError').classList.remove('show');
-  setTimeout(function() { document.getElementById('loginUser').focus(); }, 150);
 }
 document.getElementById('logoutModal').addEventListener('click', function(e) { if (e.target === this) closeLogoutModal(); });
 

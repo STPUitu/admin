@@ -86,7 +86,7 @@ function doPost(e) {
     const body   = JSON.parse(e.postData.contents || '{}');
     const action = body.action;
 
-    if (action !== 'checkLogin') {
+    if (action !== 'checkLogin' && action !== 'googleLogin') {
       const authErr = validateAuth_(body);
       if (authErr) return jsonOut_(authErr);
     }
@@ -174,6 +174,9 @@ function handleApiPost_(action, body) {
   switch (action) {
     case 'checkLogin':
       return jsonOut_(JSON.parse(checkLogin_(body.username, body.password)));
+
+    case 'googleLogin':
+      return jsonOut_(JSON.parse(googleLogin_(body.credential)));
 
     case 'updateStatus':
       return jsonOut_(JSON.parse(updateStatus_(body.id, body.status, body.notes, body.skipEmail)));
@@ -668,12 +671,65 @@ function exportToCsv_(filterParams) {
   var rows = [allHeaders.join(',')];
   filtered.forEach(function(row) {
     var vals = contentHeaders.map(function(h) {
-      return '"' + String(row[h] !== undefined ? row[h] : '').replace(/"/g, '""') + '"';
+      return csvCell_(row[h]);
     }).concat(extraCols.map(function(k) {
-      return '"' + String(row[k] || '').replace(/"/g, '""') + '"';
+      return csvCell_(row[k]);
     }));
     rows.push(vals.join(','));
   });
 
   return rows.join('\n');
+}
+
+// Neutralkan formula spreadsheet dalam CSV (=, +, -, @, tab, CR) — elak CSV injection
+function csvCell_(v) {
+  var s = String(v === undefined || v === null ? '' : v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return '"' + s.replace(/"/g, '""') + '"';
+}
+
+
+// ------------------------------------------------------------------
+// LOG MASUK GOOGLE — ID token disahkan di server; hanya e-mel dalam senarai dibenarkan
+// ------------------------------------------------------------------
+const GOOGLE_CLIENT_ID = '33569332646-7iheshen1n91soshvl4ctahe7h6jo2na.apps.googleusercontent.com';
+const ADMIN_EMAILS = ['tempahanitu@gmail.com', 'burn.kajang@gmail.com'];
+
+function googleLogin_(credential) {
+  const GAGAL = JSON.stringify({ success: false, error: 'Akaun Google ini tidak dibenarkan.' });
+  try {
+    const cache = CacheService.getScriptCache();
+    const fails = Number(cache.get('glogin_fails') || 0);
+    if (fails >= 20) {
+      return JSON.stringify({ success: false, error: 'Terlalu banyak cubaan gagal. Cuba lagi dalam 15 minit.' });
+    }
+    const tok = String(credential || '');
+    let ok = false, email = '';
+    if (tok && tok.length <= 4000) {
+      const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(tok), { muteHttpExceptions: true });
+      if (res.getResponseCode() === 200) {
+        const p = JSON.parse(res.getContentText());
+        email = String(p.email || '').toLowerCase();
+        ok = p.aud === GOOGLE_CLIENT_ID &&
+             (p.iss === 'accounts.google.com' || p.iss === 'https://accounts.google.com') &&
+             Number(p.exp) > Date.now() / 1000 &&
+             String(p.email_verified) === 'true' &&
+             ADMIN_EMAILS.indexOf(email) >= 0;
+      }
+    }
+    if (!ok) {
+      cache.put('glogin_fails', String(fails + 1), 900);
+      return GAGAL;
+    }
+    cache.remove('glogin_fails');
+    return JSON.stringify({ success: true, token: issueToken_(), email: email });
+  } catch (e) {
+    return JSON.stringify({ success: false, error: 'Ralat sistem. Sila cuba lagi.' });
+  }
+}
+
+// Jalankan SEKALI dari editor untuk beri kebenaran UrlFetch
+function sediaGoogleLoginSekali() {
+  UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=x', { muteHttpExceptions: true });
+  Logger.log('SEDIA');
 }

@@ -196,3 +196,9 @@ Contact Assist adalah **frontend-only**. Ia tidak auto-send apa-apa, tidak menul
 - **GitHub Repo**: https://github.com/STPUitu/admin
 - **Credentials**: disimpan dalam GAS Script Properties (bukan hardcoded)
 - **Required Script Properties**: `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_API_KEY`
+
+## Log masuk (Dis 2026)
+- Log masuk **Google Sign-In sahaja** (projek OAuth "STPU Sign-In", origin https://stpuitu.github.io). Token ID dihantar secara POST ke GAS (`googleLogin`), disahkan di server (aud, iss, exp, email_verified) dan e-mel mesti ada dalam `ADMIN_EMAILS` (`Code.js`): tempahanitu@gmail.com, burn.kajang@gmail.com.
+- Untuk tambah/buang admin: ubah `ADMIN_EMAILS` dalam GAS, simpan, deploy Version baharu.
+- GAS memerlukan kebenaran UrlFetch (jalankan `sediaGoogleLoginSekali` sekali dari editor).
+- Eksport CSV menutup sel berawalan `=`, `+`, `-`, `@` (CSV injection).
