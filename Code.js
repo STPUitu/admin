@@ -202,6 +202,8 @@ function jsonOut_(obj) {
 // LOGIN — credentials dari Script Properties (bukan hardcoded)
 // ------------------------------------------------------------------
 function checkLogin_(username, password) {
+  // Log masuk kata laluan dimatikan — guna Google Sign-In (googleLogin_) sahaja
+  return JSON.stringify({ success: false, error: 'Log masuk kata laluan telah dimatikan. Sila guna Google Sign-In.' });
   try {
     const props     = PropertiesService.getScriptProperties();
     const validUser = props.getProperty('ADMIN_USERNAME');

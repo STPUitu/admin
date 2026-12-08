@@ -202,3 +202,4 @@ Contact Assist adalah **frontend-only**. Ia tidak auto-send apa-apa, tidak menul
 - Untuk tambah/buang admin: ubah `ADMIN_EMAILS` dalam GAS, simpan, deploy Version baharu.
 - GAS memerlukan kebenaran UrlFetch (jalankan `sediaGoogleLoginSekali` sekali dari editor).
 - Eksport CSV menutup sel berawalan `=`, `+`, `-`, `@` (CSV injection).
+- Log masuk kata laluan lama (`checkLogin_`) dimatikan dalam GAS (Version 33); pemalar `ADMIN_USERNAME`/`ADMIN_PASSWORD` dalam Script Properties tidak lagi digunakan dan boleh dibuang.
