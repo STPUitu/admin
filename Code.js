@@ -59,15 +59,8 @@ function doGet(e) {
   if (params.callback && !/^[A-Za-z_$][\w$]{0,60}$/.test(params.callback)) delete params.callback;
 
   if (action) {
-    try {
-      if (action !== 'checkLogin') {
-        const authErr = validateAuth_(params);
-        if (authErr) return apiErrorOut_(authErr, params);
-      }
-      return handleApiGet_(action, params);
-    } catch (err) {
-      return apiErrorOut_({ success: false, error: 'Permintaan tidak sah.' }, params);
-    }
+    // API GET/JSONP dimatikan: token tidak boleh lagi dalam URL. Guna POST sahaja.
+    return apiErrorOut_({ success: false, error: 'Kaedah tidak disokong. Guna dashboard rasmi.' }, params);
   }
 
   // Dashboard kini di GitHub Pages sahaja

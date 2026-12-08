@@ -1,3 +1,5 @@
+> **Nota (8 Dis 2026):** Bahagian JSONP/`apiKey` di bawah adalah sejarah. API kini POST `text/plain` dengan token sesi dalam badan; GET/JSONP dimatikan (GAS v35).
+
 # Spesifikasi Teknikal — Dashboard Tempahan ITU
 
 ---

@@ -13,7 +13,7 @@ Sistem ini terdiri dari dua bahagian:
 1. **GitHub Pages** (`stpuitu.github.io/admin/`) — UI penuh + PWA shell yang boleh dipasang di skrin utama
 2. **Google Apps Script** — pure JSON API backend yang membaca/menulis data dari Google Sheets
 
-Pengguna admin membuka GitHub Pages, login, dan dashboard berkomunikasi dengan GAS backend melalui JSONP untuk ambil/kemaskini data.
+Pengguna admin membuka GitHub Pages, login, dan dashboard berkomunikasi dengan GAS backend melalui POST (`text/plain` JSON) untuk ambil/kemaskini data.
 
 > **Arkitektur ini mengikuti model yang sama dengan `stpuitu/tempah`** — UI sepenuhnya di GitHub Pages, GAS hanya jadi API.
 
@@ -33,8 +33,8 @@ GAS Project (tempahanitu@gmail.com)
 └── Code.gs       ← Pure JSON API: doGet(e) + doPost(e) routing
 ```
 
-Apabila `index.html` di GitHub Pages perlu data, ia memanggil GAS Web App URL dengan parameter `?action=...&callback=...` menggunakan teknik **JSONP** (cross-origin safe).
-Setiap panggilan JSONP juga menghantar `apiKey` supaya backend boleh sahkan akses melalui Script Properties.
+Apabila `index.html` perlu data, ia menghantar **POST** `text/plain` (JSON) ke GAS Web App. Token sesi admin dihantar dalam badan permintaan, **bukan dalam URL**. API GET/JSONP sudah dimatikan (GAS v35, 8 Dis 2026).
+Token sesi (CacheService, 6 jam) disahkan di `doPost` untuk semua action kecuali `checkLogin` dan `googleLogin`.
 
 ---
 
@@ -45,8 +45,8 @@ UI penuh dashboard. Mengandungi:
 - Keseluruhan UI (sidebar, hamburger menu, semua page)
 - `GAS_URL` — URL GAS `/exec` deployment
 - `API_KEY` — API key admin yang dihantar bersama setiap request GAS JSONP
-- `gasCall()` — helper JSONP untuk semua panggilan API
-- `gasGet()` / `gasPost()` — wrapper (kedua-duanya guna JSONP GET internally)
+- `gasCall()` — helper fetch POST untuk semua panggilan API
+- `gasGet()` / `gasPost()` — wrapper (kedua-duanya guna `gasCall()` POST)
 - Pendaftaran `sw.js` untuk keupayaan PWA
 - Dashboard **"⚠ Perlu Tindakan"** — widget frontend-only yang mengira tindakan dari `allData`
 - Senarai Tempahan mobile card view — paparan kad untuk skrin kecil, table kekal untuk desktop
@@ -57,7 +57,7 @@ Template lama yang diserve oleh `doGet()` apabila tiada parameter `?action`. Kin
 
 ### `Code.gs` — GAS Project
 Backend pure API. `doGet(e)` melakukan routing:
-- Ada `?action` → sahkan `ADMIN_API_KEY`, jalankan fungsi, balas JSON (dengan JSONP `callback` jika ada)
+- Ada `?action` → ditolak (API GET/JSONP dimatikan); API hanya melalui `doPost`
 - Tiada `?action` → serve `Index.html` (legacy fallback)
 
 Fungsi API yang disokong: `getAllData`, `getAllFeedback`, `checkLogin`, `exportToCsv`, `updateStatus`, `updateStatusBatch`.
