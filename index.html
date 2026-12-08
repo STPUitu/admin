@@ -727,7 +727,13 @@ function doLogin() {
 
   // ← DULU: google.script.run.checkLogin(username, password)
   // ← SEKARANG: fetch ke GAS dengan ?action=checkLogin
-  gasGet({ action: 'checkLogin', username: username, password: password })
+  // POST (text/plain, tanpa preflight) — kata laluan tidak lagi berada dalam URL
+  fetch(GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'checkLogin', username: username, password: password })
+    })
+    .then(function(r) { return r.json(); })
     .then(function(res) {
       btnEl.disabled = false; btnEl.textContent = '🔐 Log Masuk';
       if (res.success) {
