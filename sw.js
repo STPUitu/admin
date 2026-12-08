@@ -1,4 +1,4 @@
-const CACHE_NAME = 'stpu-admin-cache-v3';
+const CACHE_NAME = 'stpu-admin-cache-v4';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

@@ -297,6 +297,21 @@
   .logout-btn-cancel:hover  { background: #f9fafb; }
   .logout-btn-confirm { background: #fff; color: #dc2626; border-radius: 0 0 18px 0; }
   .logout-btn-confirm:hover { background: #fff5f5; }
+  /* ── UI POLISH (CSS only) ── */
+  @keyframes riseIn { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+  @keyframes modalIn3d { from { opacity: 0; transform: perspective(900px) rotateX(14deg) translateY(24px) scale(.94); } to { opacity: 1; transform: perspective(900px) rotateX(0) none; } }
+  @keyframes loginIn { from { opacity: 0; transform: perspective(900px) rotateX(10deg) translateY(20px); } to { opacity: 1; transform: none; } }
+  .login-box { animation: loginIn .6s cubic-bezier(.2,.8,.2,1) both; }
+  .stat-card { transition: transform .2s ease, box-shadow .2s ease; animation: riseIn .5s cubic-bezier(.2,.8,.2,1) both; }
+  .stat-card:nth-child(2) { animation-delay: .06s; } .stat-card:nth-child(3) { animation-delay: .12s; }
+  .stat-card:nth-child(4) { animation-delay: .18s; } .stat-card:nth-child(5) { animation-delay: .24s; } .stat-card:nth-child(6) { animation-delay: .30s; }
+  .stat-card:hover { transform: translateY(-4px); box-shadow: 0 10px 26px rgba(19,92,45,.18); }
+  .modal-overlay.open { backdrop-filter: blur(3px); }
+  .modal-overlay.open .modal { animation: modalIn3d .38s cubic-bezier(.2,.8,.2,1) both; transform-origin: 50% 0; }
+  @media (prefers-reduced-motion: reduce) {
+    .login-box, .stat-card, .modal-overlay.open .modal { animation: none; }
+    .stat-card { transition: none; }
+  }
 </style>
 </head>
 <body>
