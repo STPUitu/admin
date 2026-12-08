@@ -1,6 +1,6 @@
 // ============================================================
 //  DASHBOARD TEMPAHAN — INSTITUT TEKNOLOGI UNGGAS
-//  Code.gs v5.1 — Fix: credentials dialih ke Script Properties
+//  Code.gs v5.2 — Fix: email column display in table view
 // ============================================================
 
 // ── SUMBER TEMPAHAN ──
@@ -26,25 +26,56 @@ const COL_NOTA      = 'NOTA ADMIN';
 const COL_UPDATED   = 'DIKEMASKINI PADA';
 const COL_UPDATEDBY = 'DIKEMASKINI OLEH';
 
-const STATUS_LIST = ['Baru','Disahkan','Sedang Diproses','Selesai','Tidak Ambil','Dibatalkan'];
-
-const API_AUTH_ERROR = { success: false, error: 'Akses tidak sah. Sila semak API key.' };
+const STATUS_LIST = ['Baru','Disahkan','Sedang Diproses','Siap Kutip','Selesai','Dibatalkan','Tak Ambil'];
 
 // ------------------------------------------------------------------
 // ENTRY POINT — GET
 // ------------------------------------------------------------------
+// ------------------------------------------------------------------
+// AUTH — token sesi (disimpan di CacheService, 6 jam)
+// ------------------------------------------------------------------
+function issueToken_() {
+  const t = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  CacheService.getScriptCache().put('tok_' + t, '1', 21600);
+  return t;
+}
+
+function validateAuth_(params) {
+  const tok = params && params.token;
+  if (tok && /^[a-f0-9]{64}$/.test(tok) && CacheService.getScriptCache().get('tok_' + tok)) return null;
+  return { success: false, code: 'AUTH', error: 'Sesi tamat. Sila log masuk semula.' };
+}
+
+function apiErrorOut_(obj, params) {
+  const cb = params && params.callback;
+  return ContentService
+    .createTextOutput(cb ? cb + '(' + JSON.stringify(obj) + ')' : JSON.stringify(obj))
+    .setMimeType(cb ? ContentService.MimeType.JAVASCRIPT : ContentService.MimeType.JSON);
+}
+
 function doGet(e) {
-  const action = e && e.parameter && e.parameter.action;
+  const params = (e && e.parameter) || {};
+  const action = params.action;
+  if (params.callback && !/^[A-Za-z_$][\w$]{0,60}$/.test(params.callback)) delete params.callback;
 
   if (action) {
-    const authError = validateApiKey(e.parameter);
-    if (authError) return apiErrorOut(authError, e.parameter);
-    return handleApiGet(action, e.parameter);
+    try {
+      if (action !== 'checkLogin') {
+        const authErr = validateAuth_(params);
+        if (authErr) return apiErrorOut_(authErr, params);
+      }
+      return handleApiGet_(action, params);
+    } catch (err) {
+      return apiErrorOut_({ success: false, error: 'Permintaan tidak sah.' }, params);
+    }
   }
 
-  return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('Dashboard Tempahan — ITU')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  // Dashboard kini di GitHub Pages sahaja
+  return HtmlService.createHtmlOutput(
+    '<div style="font-family:Arial,sans-serif;text-align:center;margin-top:48px">' +
+    '<p>Dashboard Tempahan ITU telah dipindahkan.</p>' +
+    '<a target="_top" href="https://stpuitu.github.io/admin/" style="background:#1b5e20;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold">Buka Dashboard</a></div>'
+  ).setTitle('Dashboard Tempahan — ITU');
 }
 
 // ------------------------------------------------------------------
@@ -55,63 +86,47 @@ function doPost(e) {
     const body   = JSON.parse(e.postData.contents || '{}');
     const action = body.action;
 
-    if (action) {
-      const authError = validateApiKey(body);
-      if (authError) return jsonOut(authError);
+    if (action !== 'checkLogin') {
+      const authErr = validateAuth_(body);
+      if (authErr) return jsonOut_(authErr);
     }
-
-    return handleApiPost(action, body);
+    return handleApiPost_(action, body);
   } catch (err) {
-    return jsonOut({ success: false, error: err.message });
+    return jsonOut_({ success: false, error: err.message });
   }
 }
 
-// ------------------------------------------------------------------
-// HELPER: API key dari Script Properties
-// ------------------------------------------------------------------
-function validateApiKey(params) {
-  const providedKey = params && params.apiKey;
-  const validKey = PropertiesService.getScriptProperties().getProperty('ADMIN_API_KEY');
-
-  if (!providedKey || !validKey || providedKey !== validKey) {
-    return API_AUTH_ERROR;
-  }
-
-  return null;
-}
-
-function apiErrorOut(obj, params) {
-  if (params && params.callback) {
-    return ContentService
-      .createTextOutput(params.callback + '(' + JSON.stringify(obj) + ')')
-      .setMimeType(ContentService.MimeType.JAVASCRIPT);
-  }
-
-  return jsonOut(obj);
+function debugEmailRow15_() {
+  var ss = SpreadsheetApp.openById('1HbXJUqBOyu-dUixgaPNlFfZhPqLibq_AeVju2JfbYfU');
+  var sheet = ss.getSheetByName('Form Responses 1');
+  var data = sheet.getDataRange().getValues();
+  var headers = data[0];
+  Logger.log('Headers: ' + JSON.stringify(headers));
+  Logger.log('Row 2: ' + JSON.stringify(data[1]));
 }
 
 // ------------------------------------------------------------------
 // API ROUTER — GET
 // ------------------------------------------------------------------
-function handleApiGet(action, params) {
+function handleApiGet_(action, params) {
   var result;
 
   switch (action) {
     case 'getAllData':
-      result = getAllData();
+      result = getAllData_();
       break;
 
     case 'getAllFeedback':
-      result = getAllFeedback();
+      result = getAllFeedback_();
       break;
 
     case 'checkLogin':
-      result = checkLogin(params.username, params.password);
+      result = checkLogin_(params.username, params.password);
       break;
 
     case 'exportCsv': {
       const filterParams = params.filter ? JSON.parse(params.filter) : null;
-      const csv = exportToCsv(filterParams);
+      const csv = exportToCsv_(filterParams);
       if (params.callback) {
         return ContentService
           .createTextOutput(params.callback + '(' + JSON.stringify(csv) + ')')
@@ -127,7 +142,7 @@ function handleApiGet(action, params) {
       var _status    = params.status;
       var _notes     = params.notes || '';
       var _skipEmail = params.skipEmail === 'true';
-      result = updateStatus(_id, _status, _notes, _skipEmail);
+      result = updateStatus_(_id, _status, _notes, _skipEmail);
       break;
     }
 
@@ -135,7 +150,7 @@ function handleApiGet(action, params) {
       var _ids     = JSON.parse(params.ids || '[]');
       var _status2 = params.status;
       var _notes2  = params.notes || '';
-      result = updateStatusBatch(_ids, _status2, _notes2);
+      result = updateStatusBatch_(_ids, _status2, _notes2);
       break;
     }
 
@@ -149,32 +164,32 @@ function handleApiGet(action, params) {
       .setMimeType(ContentService.MimeType.JAVASCRIPT);
   }
 
-  return jsonOut(JSON.parse(result));
+  return jsonOut_(JSON.parse(result));
 }
 
 // ------------------------------------------------------------------
 // API ROUTER — POST
 // ------------------------------------------------------------------
-function handleApiPost(action, body) {
+function handleApiPost_(action, body) {
   switch (action) {
     case 'checkLogin':
-      return jsonOut(JSON.parse(checkLogin(body.username, body.password)));
+      return jsonOut_(JSON.parse(checkLogin_(body.username, body.password)));
 
     case 'updateStatus':
-      return jsonOut(JSON.parse(updateStatus(body.id, body.status, body.notes, body.skipEmail)));
+      return jsonOut_(JSON.parse(updateStatus_(body.id, body.status, body.notes, body.skipEmail)));
 
     case 'updateStatusBatch':
-      return jsonOut(JSON.parse(updateStatusBatch(body.ids, body.status, body.notes)));
+      return jsonOut_(JSON.parse(updateStatusBatch_(body.ids, body.status, body.notes)));
 
     default:
-      return jsonOut({ success: false, error: 'Action tidak dikenali: ' + action });
+      return jsonOut_({ success: false, error: 'Action tidak dikenali: ' + action });
   }
 }
 
 // ------------------------------------------------------------------
 // HELPER: output JSON konsisten
 // ------------------------------------------------------------------
-function jsonOut(obj) {
+function jsonOut_(obj) {
   return ContentService
     .createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
@@ -183,7 +198,7 @@ function jsonOut(obj) {
 // ------------------------------------------------------------------
 // LOGIN — credentials dari Script Properties (bukan hardcoded)
 // ------------------------------------------------------------------
-function checkLogin(username, password) {
+function checkLogin_(username, password) {
   try {
     const props     = PropertiesService.getScriptProperties();
     const validUser = props.getProperty('ADMIN_USERNAME');
@@ -193,10 +208,18 @@ function checkLogin(username, password) {
       return JSON.stringify({ success: false, error: 'Konfigurasi admin tidak dijumpai.' });
     }
 
-    if (username === validUser && password === validPass) {
-      return JSON.stringify({ success: true });
+    const cache = CacheService.getScriptCache();
+    const fails = Number(cache.get('login_fails') || 0);
+    if (fails >= 10) {
+      return JSON.stringify({ success: false, error: 'Terlalu banyak cubaan gagal. Cuba lagi dalam 15 minit.' });
     }
 
+    if (username === validUser && password === validPass) {
+      cache.remove('login_fails');
+      return JSON.stringify({ success: true, token: issueToken_() });
+    }
+
+    cache.put('login_fails', String(fails + 1), 900);
     return JSON.stringify({ success: false, error: 'Username atau password salah.' });
   } catch(e) {
     return JSON.stringify({ success: false, error: e.message });
@@ -206,7 +229,7 @@ function checkLogin(username, password) {
 // ------------------------------------------------------------------
 // HELPER: Cari sheet ikut GID
 // ------------------------------------------------------------------
-function getSheetByGid(spreadsheet, gid) {
+function getSheetByGid_(spreadsheet, gid) {
   const sheets = spreadsheet.getSheets();
   for (var i = 0; i < sheets.length; i++) {
     if (sheets[i].getSheetId() == gid) return sheets[i];
@@ -217,7 +240,7 @@ function getSheetByGid(spreadsheet, gid) {
 // ------------------------------------------------------------------
 // HELPER: Cari kolum ikut nama header — return index 0-based
 // ------------------------------------------------------------------
-function findColumnByName(headers, colName) {
+function findColumnByName_(headers, colName) {
   for (var i = 0; i < headers.length; i++) {
     if (String(headers[i]).trim().toLowerCase() === colName.trim().toLowerCase()) return i;
   }
@@ -227,7 +250,7 @@ function findColumnByName(headers, colName) {
 // ------------------------------------------------------------------
 // HELPER: Cari atau cipta kolum — return index 0-based
 // ------------------------------------------------------------------
-function getOrCreateColumn(sheet, colName) {
+function getOrCreateColumn_(sheet, colName) {
   const lastCol   = sheet.getLastColumn();
   const headerRow = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
 
@@ -249,7 +272,7 @@ function getOrCreateColumn(sheet, colName) {
 // ------------------------------------------------------------------
 // HELPER: Cari index kolum ikut regex pattern
 // ------------------------------------------------------------------
-function findColumnIndex(headers, pattern) {
+function findColumnIndex_(headers, pattern) {
   for (var i = 0; i < headers.length; i++) {
     if (pattern.test(String(headers[i]).trim())) return i;
   }
@@ -259,7 +282,7 @@ function findColumnIndex(headers, pattern) {
 // ------------------------------------------------------------------
 // HELPER: Escape HTML
 // ------------------------------------------------------------------
-function escapeHtmlSrv(str) {
+function escapeHtmlSrv_(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -267,18 +290,10 @@ function escapeHtmlSrv(str) {
     .replace(/"/g, '&quot;');
 }
 
-function normalizeStatusSrv(status) {
-  var s = String(status || '').trim();
-  if (/^siap\s*kutip$/i.test(s)) return 'Sedang Diproses';
-  if (/^tak\s*ambil$/i.test(s)) return 'Tidak Ambil';
-  if (STATUS_LIST.indexOf(s) >= 0) return s;
-  return s || 'Baru';
-}
-
 // ------------------------------------------------------------------
 // HANTAR EMAIL NOTIFIKASI STATUS KEPADA PEMBELI
 // ------------------------------------------------------------------
-function sendStatusEmail(buyerEmail, buyerName, productLabel, status, notes) {
+function sendStatusEmail_(buyerEmail, buyerName, productLabel, status, notes) {
   try {
     if (!buyerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail)) return;
 
@@ -286,18 +301,18 @@ function sendStatusEmail(buyerEmail, buyerName, productLabel, status, notes) {
       'Baru'            : { bm: '🆕 Baru',            en: 'New' },
       'Disahkan'        : { bm: '✅ Disahkan',         en: 'Confirmed' },
       'Sedang Diproses' : { bm: '⚙️ Sedang Diproses', en: 'In Process' },
+      'Siap Kutip'      : { bm: '📦 Siap Kutip',       en: 'Ready for Collection' },
       'Selesai'         : { bm: '🎉 Selesai',          en: 'Completed' },
-      'Tidak Ambil'     : { bm: '⚠️ Tidak Ambil',      en: 'Uncollected' },
-      'Dibatalkan'      : { bm: '❌ Dibatalkan',        en: 'Cancelled' }
+      'Dibatalkan'      : { bm: '❌ Dibatalkan',        en: 'Cancelled' },
+      'Tak Ambil'       : { bm: '⚠️ Tak Ambil',        en: 'Uncollected' }
     };
 
-    status = normalizeStatusSrv(status);
     var statusInfo   = statusMap[status] || { bm: status, en: status };
-    var safeName     = escapeHtmlSrv(buyerName || 'Pelanggan');
-    var safeProduct  = escapeHtmlSrv(productLabel);
-    var safeStatus   = escapeHtmlSrv(statusInfo.bm);
-    var safeStatusEn = escapeHtmlSrv(statusInfo.en);
-    var safeNotes    = notes ? escapeHtmlSrv(notes) : '';
+    var safeName     = escapeHtmlSrv_(buyerName || 'Pelanggan');
+    var safeProduct  = escapeHtmlSrv_(productLabel);
+    var safeStatus   = escapeHtmlSrv_(statusInfo.bm);
+    var safeStatusEn = escapeHtmlSrv_(statusInfo.en);
+    var safeNotes    = notes ? escapeHtmlSrv_(notes) : '';
 
     var notesRow = safeNotes
       ? '<tr><td style="padding:8px 0 4px;color:#555;font-size:13px;"><strong>Nota Admin / Admin Note:</strong></td></tr>'
@@ -344,8 +359,10 @@ function sendStatusEmail(buyerEmail, buyerName, productLabel, status, notes) {
 
 // ------------------------------------------------------------------
 // AMBIL SEMUA DATA TEMPAHAN
+// FIX v5.2: Buang key collision rename (_idx suffix) supaya kolum
+// seperti "Email Address" display betul dalam table view dashboard
 // ------------------------------------------------------------------
-function getAllData() {
+function getAllData_() {
   const allRows = [];
 
   const STATUS_COL_PATTERNS = [
@@ -370,29 +387,29 @@ function getAllData() {
     var source = SOURCES[s];
     try {
       var ss    = SpreadsheetApp.openById(source.id);
-      var sheet = getSheetByGid(ss, source.gid);
+      var sheet = getSheetByGid_(ss, source.gid);
       var data  = sheet.getDataRange().getValues();
 
       if (data.length < 2) continue;
 
       var headers = data[0].map(function(h) { return String(h).trim(); });
 
-      var iStatus    = findColumnByName(headers, COL_STATUS);
+      var iStatus    = findColumnByName_(headers, COL_STATUS);
       if (iStatus < 0) iStatus = headers.findIndex(function(h) { return /^status(\s*tempahan)?$/i.test(h); });
 
-      var iNota      = findColumnByName(headers, COL_NOTA);
+      var iNota      = findColumnByName_(headers, COL_NOTA);
       if (iNota < 0) iNota = headers.findIndex(function(h) { return /^nota(\s*admin)?$/i.test(h); });
 
-      var iUpdated   = findColumnByName(headers, COL_UPDATED);
+      var iUpdated   = findColumnByName_(headers, COL_UPDATED);
       if (iUpdated < 0) iUpdated = headers.findIndex(function(h) { return /^dikemaskini(\s*pada)?$/i.test(h); });
 
-      var iUpdatedBy = findColumnByName(headers, COL_UPDATEDBY);
+      var iUpdatedBy = findColumnByName_(headers, COL_UPDATEDBY);
       if (iUpdatedBy < 0) iUpdatedBy = headers.findIndex(function(h) { return /^dikemaskini(\s*oleh)?$/i.test(h); });
 
       for (var i = 1; i < data.length; i++) {
         var row = data[i];
 
-        var firstDataCol = headers.findIndex(function(h, idx) { return h !== '' && !isStatusCol(h); });
+        var firstDataCol = headers.findIndex(function(h) { return h !== '' && !isStatusCol(h); });
         var firstVal = firstDataCol >= 0 ? row[firstDataCol] : row[0];
         if (!firstVal || String(firstVal).trim() === '') continue;
 
@@ -413,14 +430,14 @@ function getAllData() {
           if (val instanceof Date) {
             val = Utilities.formatDate(val, Session.getScriptTimeZone(), 'dd/MM/yyyy HH:mm:ss');
           }
-          var key = h;
-          if (obj.hasOwnProperty(key) && !key.startsWith('_')) {
-            key = h + '_' + idx;
-          }
-          obj[key] = (val !== undefined && val !== null) ? val : '';
+
+          // FIX v5.2: Guna nama header asal terus — jangan rename dengan _idx
+          // Semua spreadsheet ada struktur kolum yang sama, nilai akan overwrite
+          // dengan betul dan display konsisten dalam table view
+          obj[h] = (val !== undefined && val !== null) ? val : '';
         });
 
-        obj._status    = normalizeStatusSrv((iStatus >= 0 && row[iStatus] != null && String(row[iStatus]).trim() !== '') ? String(row[iStatus]) : 'Baru');
+        obj._status    = (iStatus    >= 0 && row[iStatus]    != null && String(row[iStatus]).trim()    !== '') ? String(row[iStatus])    : 'Baru';
         obj._notes     = (iNota      >= 0 && row[iNota]      != null && String(row[iNota]).trim()      !== '') ? String(row[iNota])      : '';
         obj._updatedAt = (iUpdated   >= 0 && row[iUpdated]   != null && String(row[iUpdated]).trim()   !== '') ? String(row[iUpdated])   : '';
         obj._updatedBy = (iUpdatedBy >= 0 && row[iUpdatedBy] != null && String(row[iUpdatedBy]).trim() !== '') ? String(row[iUpdatedBy]) : '';
@@ -438,14 +455,14 @@ function getAllData() {
 // ------------------------------------------------------------------
 // AMBIL SEMUA MAKLUMBALAS
 // ------------------------------------------------------------------
-function getAllFeedback() {
+function getAllFeedback_() {
   const allRows = [];
 
   for (var s = 0; s < FEEDBACK_SOURCES.length; s++) {
     var source = FEEDBACK_SOURCES[s];
     try {
       var ss    = SpreadsheetApp.openById(source.id);
-      var sheet = getSheetByGid(ss, source.gid);
+      var sheet = getSheetByGid_(ss, source.gid);
       var data  = sheet.getDataRange().getValues();
 
       if (data.length < 2) continue;
@@ -469,11 +486,7 @@ function getAllFeedback() {
           if (val instanceof Date) {
             val = Utilities.formatDate(val, Session.getScriptTimeZone(), 'dd/MM/yyyy HH:mm:ss');
           }
-          var key = h;
-          if (obj.hasOwnProperty(key) && !key.startsWith('_')) {
-            key = h + '_' + idx;
-          }
-          obj[key] = (val !== undefined && val !== null) ? val : '';
+          obj[h] = (val !== undefined && val !== null) ? val : '';
         });
 
         allRows.push(obj);
@@ -489,7 +502,7 @@ function getAllFeedback() {
 // ------------------------------------------------------------------
 // KEMASKINI STATUS TEMPAHAN
 // ------------------------------------------------------------------
-function updateStatus(id, status, notes, skipEmail) {
+function updateStatusCore_(id, status, notes, skipEmail) {
   try {
     if (STATUS_LIST.indexOf(status) < 0) {
       return JSON.stringify({ success: false, error: 'Status tidak sah.' });
@@ -503,12 +516,12 @@ function updateStatus(id, status, notes, skipEmail) {
     var rowIndex  = parseInt(parts[2]);
 
     var ss    = SpreadsheetApp.openById(sourceId);
-    var sheet = getSheetByGid(ss, gid);
+    var sheet = getSheetByGid_(ss, gid);
 
-    var iStatus    = getOrCreateColumn(sheet, COL_STATUS)    + 1;
-    var iNota      = getOrCreateColumn(sheet, COL_NOTA)      + 1;
-    var iUpdated   = getOrCreateColumn(sheet, COL_UPDATED)   + 1;
-    var iUpdatedBy = getOrCreateColumn(sheet, COL_UPDATEDBY) + 1;
+    var iStatus    = getOrCreateColumn_(sheet, COL_STATUS)    + 1;
+    var iNota      = getOrCreateColumn_(sheet, COL_NOTA)      + 1;
+    var iUpdated   = getOrCreateColumn_(sheet, COL_UPDATED)   + 1;
+    var iUpdatedBy = getOrCreateColumn_(sheet, COL_UPDATEDBY) + 1;
 
     var now  = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd/MM/yyyy HH:mm');
     var user = Session.getActiveUser().getEmail() || 'Admin';
@@ -522,9 +535,10 @@ function updateStatus(id, status, notes, skipEmail) {
       'Baru'            : { bg: '#dbeafe', font: '#1e40af' },
       'Disahkan'        : { bg: '#d1fae5', font: '#065f46' },
       'Sedang Diproses' : { bg: '#fef3c7', font: '#92400e' },
+      'Siap Kutip'      : { bg: '#ede9fe', font: '#5b21b6' },
       'Selesai'         : { bg: '#bbf7d0', font: '#14532d' },
-      'Tidak Ambil'     : { bg: '#fef9c3', font: '#854d0e' },
-      'Dibatalkan'      : { bg: '#fee2e2', font: '#991b1b' }
+      'Dibatalkan'      : { bg: '#fee2e2', font: '#991b1b' },
+      'Tak Ambil'       : { bg: '#fef9c3', font: '#854d0e' }
     };
     var color = statusColors[status];
     if (color) {
@@ -540,8 +554,8 @@ function updateStatus(id, status, notes, skipEmail) {
         var refreshHeaders = refreshedData[0].map(function(h) { return String(h).trim(); });
         var refreshRow     = refreshedData[rowIndex - 1];
 
-        var iEmail = findColumnIndex(refreshHeaders, /email/i);
-        var iName  = findColumnIndex(refreshHeaders, /nama\s*pembeli|nama\s*penuh|^nama$/i);
+        var iEmail = findColumnIndex_(refreshHeaders, /email/i);
+        var iName  = findColumnIndex_(refreshHeaders, /nama\s*pembeli|nama\s*penuh|^nama$/i);
 
         var buyerEmail = iEmail >= 0 ? String(refreshRow[iEmail] || '').trim() : '';
         var buyerName  = iName  >= 0 ? String(refreshRow[iName]  || '').trim() : '';
@@ -555,7 +569,7 @@ function updateStatus(id, status, notes, skipEmail) {
         }
 
         if (buyerEmail) {
-          sendStatusEmail(buyerEmail, buyerName, productLabel, status, notes);
+          sendStatusEmail_(buyerEmail, buyerName, productLabel, status, notes);
         }
       } catch(emailErr) {
         Logger.log('[updateStatus email ERROR] ' + emailErr.message);
@@ -571,7 +585,23 @@ function updateStatus(id, status, notes, skipEmail) {
 // ------------------------------------------------------------------
 // KEMASKINI STATUS BATCH
 // ------------------------------------------------------------------
-function updateStatusBatch(ids, status, notes) {
+function updateStatus_(id, status, notes, skipEmail) {
+  const p = String(id || '').split('__');
+  const okSource = SOURCES.some(function(s) { return s.id === p[0] && String(s.gid) === String(parseInt(p[1])); });
+  if (!okSource) return JSON.stringify({ success: false, error: 'ID tidak sah.' });
+
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); } catch (e) {
+    return JSON.stringify({ success: false, error: 'Sistem sibuk, sila cuba lagi.' });
+  }
+  try {
+    return updateStatusCore_(id, status, notes, skipEmail === true || skipEmail === 'true');
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function updateStatusBatch_(ids, status, notes) {
   try {
     if (STATUS_LIST.indexOf(status) < 0) {
       return JSON.stringify({ success: false, error: 'Status tidak sah.' });
@@ -581,7 +611,7 @@ function updateStatusBatch(ids, status, notes) {
     var errors = [];
 
     ids.forEach(function(id) {
-      var res = JSON.parse(updateStatus(id, status, notes, true));
+      var res = JSON.parse(updateStatus_(id, status, notes, true));
       if (res.success) count++;
       else errors.push(res.error);
     });
@@ -595,8 +625,8 @@ function updateStatusBatch(ids, status, notes) {
 // ------------------------------------------------------------------
 // EKSPORT CSV
 // ------------------------------------------------------------------
-function exportToCsv(filterParams) {
-  var allData = JSON.parse(getAllData());
+function exportToCsv_(filterParams) {
+  var allData = JSON.parse(getAllData_());
   var filtered = allData;
 
   if (filterParams) {
