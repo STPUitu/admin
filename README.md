@@ -203,3 +203,4 @@ Contact Assist adalah **frontend-only**. Ia tidak auto-send apa-apa, tidak menul
 - GAS memerlukan kebenaran UrlFetch (jalankan `sediaGoogleLoginSekali` sekali dari editor).
 - Eksport CSV menutup sel berawalan `=`, `+`, `-`, `@` (CSV injection).
 - Log masuk kata laluan lama (`checkLogin_`) dimatikan dalam GAS (Version 33); pemalar `ADMIN_USERNAME`/`ADMIN_PASSWORD` dalam Script Properties tidak lagi digunakan dan boleh dibuang.
+- Pautan masuk: footer laman utama ("Kegunaan admin sahaja") atau terus https://stpuitu.github.io/admin/. Butang Google di /daftar/ ialah untuk pelanggan, bukan admin.
