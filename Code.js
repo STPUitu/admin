@@ -693,7 +693,7 @@ function csvCell_(v) {
 // LOG MASUK GOOGLE — ID token disahkan di server; hanya e-mel dalam senarai dibenarkan
 // ------------------------------------------------------------------
 const GOOGLE_CLIENT_ID = '33569332646-7iheshen1n91soshvl4ctahe7h6jo2na.apps.googleusercontent.com';
-const ADMIN_EMAILS = ['tempahanitu@gmail.com', 'burn.kajang@gmail.com'];
+const ADMIN_EMAILS = ['tempahanitu@gmail.com', 'burn.kajang@gmail.com', 'nuradibah@dvs.gov.my'];
 
 function googleLogin_(credential) {
   const GAGAL = JSON.stringify({ success: false, error: 'Akaun Google ini tidak dibenarkan.' });
