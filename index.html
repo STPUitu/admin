@@ -581,7 +581,7 @@
 //  CONFIG — tukar URL ni kepada GAS /exec URL
 // ══════════════════════════════════════════════
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbxbA0IJES5WPVo-U7u5rUuTCleHzwIPYejDfwxpJ9cnDQsgpekSRKETtfDqkDnVjZJSDA/exec';
-var API_KEY = 'STPU_ADMIN_2026_CHANGE_ME';
+var TOKEN_KEY = 'itu_dashboard_token';
 
 // ══════════════════════════════════════════════
 //  HELPER: panggil GAS API via JSONP (cross-origin safe)
@@ -590,7 +590,9 @@ function gasCall(params) {
   return new Promise(function(resolve, reject) {
     var cbName = '_gcb' + Date.now() + Math.floor(Math.random()*9999);
     var script = document.createElement('script');
-    var allParams = Object.assign({}, params, { apiKey: API_KEY, callback: cbName });
+    var allParams = Object.assign({}, params, { callback: cbName });
+    var tok = sessionStorage.getItem(TOKEN_KEY);
+    if (tok) allParams.token = tok;
     var qs = Object.keys(allParams).map(function(k) {
       return encodeURIComponent(k) + '=' + encodeURIComponent(
         typeof allParams[k] === 'object' ? JSON.stringify(allParams[k]) : allParams[k]
@@ -610,6 +612,7 @@ function gasCall(params) {
 
     window[cbName] = function(data) {
       cleanup();
+      if (data && data.code === 'AUTH' && params.action !== 'checkLogin') sessionExpired();
       resolve(data);
     };
     script.onerror = function() {
@@ -619,6 +622,18 @@ function gasCall(params) {
     script.src = GAS_URL + '?' + qs;
     document.body.appendChild(script);
   });
+}
+
+// Sesi tamat / token tidak sah -> kembali ke skrin log masuk
+function sessionExpired() {
+  sessionStorage.removeItem(SESSION_KEY);
+  sessionStorage.removeItem(TOKEN_KEY);
+  var ls = document.getElementById('loginScreen');
+  if (!ls) return;
+  ls.classList.remove('hidden');
+  ls.classList.remove('fade-out');
+  var errEl = document.getElementById('loginError');
+  if (errEl) { errEl.textContent = '⚠️ Sesi tamat. Sila log masuk semula.'; errEl.classList.add('show'); }
 }
 
 // gasGet dan gasPost kedua-dua guna JSONP GET (GAS tak support CORS POST)
@@ -669,7 +684,7 @@ if ('serviceWorker' in navigator) {
 // ══════════════════════════════════════════════
 //  LOGIN / LOGOUT
 // ══════════════════════════════════════════════
-function isLoggedIn() { return sessionStorage.getItem(SESSION_KEY) === 'ok'; }
+function isLoggedIn() { return sessionStorage.getItem(SESSION_KEY) === 'ok' && !!sessionStorage.getItem(TOKEN_KEY); }
 
 window.onload = function() {
   if (isLoggedIn()) {
@@ -702,6 +717,7 @@ function doLogin() {
       btnEl.disabled = false; btnEl.textContent = '🔐 Log Masuk';
       if (res.success) {
         sessionStorage.setItem(SESSION_KEY, 'ok');
+        if (res.token) sessionStorage.setItem(TOKEN_KEY, res.token);
         var ls = document.getElementById('loginScreen');
         ls.classList.add('fade-out');
         setTimeout(function() { ls.classList.add('hidden'); loadAllData(); }, 400);
@@ -723,6 +739,7 @@ function doLogout() { document.getElementById('logoutModal').classList.add('open
 function closeLogoutModal() { document.getElementById('logoutModal').classList.remove('open'); }
 function confirmLogout() {
   sessionStorage.removeItem(SESSION_KEY);
+  sessionStorage.removeItem(TOKEN_KEY);
   document.getElementById('logoutModal').classList.remove('open');
   var ls = document.getElementById('loginScreen');
   ls.classList.remove('hidden');
