@@ -599,44 +599,31 @@ var GAS_URL = 'https://script.google.com/macros/s/AKfycbxbA0IJES5WPVo-U7u5rUuTCl
 var TOKEN_KEY = 'itu_dashboard_token';
 
 // ══════════════════════════════════════════════
-//  HELPER: panggil GAS API via JSONP (cross-origin safe)
+//  HELPER: panggil GAS API via POST (token tidak dalam URL)
 // ══════════════════════════════════════════════
 function gasCall(params) {
-  return new Promise(function(resolve, reject) {
-    var cbName = '_gcb' + Date.now() + Math.floor(Math.random()*9999);
-    var script = document.createElement('script');
-    var allParams = Object.assign({}, params, { callback: cbName });
-    var tok = sessionStorage.getItem(TOKEN_KEY);
-    if (tok) allParams.token = tok;
-    var qs = Object.keys(allParams).map(function(k) {
-      return encodeURIComponent(k) + '=' + encodeURIComponent(
-        typeof allParams[k] === 'object' ? JSON.stringify(allParams[k]) : allParams[k]
-      );
-    }).join('&');
-
-    var timer = setTimeout(function() {
-      cleanup();
-      reject(new Error('Timeout — tiada response dari GAS'));
-    }, 30000);
-
-    function cleanup() {
+  // POST text/plain (tanpa preflight CORS): token & parameter dalam badan, bukan dalam URL
+  var body = Object.assign({}, params);
+  var tok = sessionStorage.getItem(TOKEN_KEY);
+  if (tok) body.token = tok;
+  var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  var timer = setTimeout(function() { if (ctrl) ctrl.abort(); }, 30000);
+  return fetch(GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(body),
+      signal: ctrl ? ctrl.signal : undefined
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
       clearTimeout(timer);
-      delete window[cbName];
-      if (script.parentNode) script.parentNode.removeChild(script);
-    }
-
-    window[cbName] = function(data) {
-      cleanup();
       if (data && data.code === 'AUTH' && params.action !== 'checkLogin') sessionExpired();
-      resolve(data);
-    };
-    script.onerror = function() {
-      cleanup();
-      reject(new Error('Gagal sambung ke GAS'));
-    };
-    script.src = GAS_URL + '?' + qs;
-    document.body.appendChild(script);
-  });
+      return data;
+    })
+    .catch(function(err) {
+      clearTimeout(timer);
+      throw new Error(err && err.name === 'AbortError' ? 'Timeout — tiada response dari GAS' : 'Gagal sambung ke GAS');
+    });
 }
 
 // Sesi tamat / token tidak sah -> kembali ke skrin log masuk
@@ -651,13 +638,12 @@ function sessionExpired() {
   if (errEl) { errEl.textContent = '⚠️ Sesi tamat. Sila log masuk semula.'; errEl.classList.add('show'); }
 }
 
-// gasGet dan gasPost kedua-dua guna JSONP GET (GAS tak support CORS POST)
+// gasGet dan gasPost kedua-duanya guna POST text/plain (token dalam badan permintaan)
 function gasGet(params) {
   return gasCall(params);
 }
 
 function gasPost(body) {
-  // Tukar POST ke GET params — Code.gs handleApiGet() dah support semua actions
   return gasCall(body);
 }
 
@@ -1426,7 +1412,7 @@ function doExport() {
   };
   showLoading(true);
 
-  // Export CSV via JSONP — GAS return CSV string dalam callback
+  // Export CSV via POST — GAS pulangkan {success, csv}
   gasCall({ action: 'exportCsv', filter: JSON.stringify(params) })
     .then(function(csv) {
       showLoading(false);
@@ -1435,8 +1421,8 @@ function doExport() {
         return;
       }
       if(!csv){ showToast('⚠️ Tiada data untuk dieksport','error'); return; }
-      // GAS exportToCsv return string CSV, bukan JSON object
-      var csvStr = typeof csv === 'string' ? csv : JSON.stringify(csv);
+      var csvStr = typeof csv === 'string' ? csv : (csv && typeof csv.csv === 'string' ? csv.csv : '');
+      if(!csvStr){ showToast('⚠️ Tiada data untuk dieksport','error'); return; }
       var blob = new Blob(['\uFEFF'+csvStr], {type:'text/csv;charset=utf-8;'});
       var url  = URL.createObjectURL(blob);
       var a    = document.createElement('a');

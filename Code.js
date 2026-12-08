@@ -178,6 +178,17 @@ function handleApiPost_(action, body) {
     case 'googleLogin':
       return jsonOut_(JSON.parse(googleLogin_(body.credential)));
 
+    case 'getAllData':
+      return jsonOut_(JSON.parse(getAllData_()));
+
+    case 'getAllFeedback':
+      return jsonOut_(JSON.parse(getAllFeedback_()));
+
+    case 'exportCsv': {
+      var filterObj = body.filter ? (typeof body.filter === 'string' ? JSON.parse(body.filter) : body.filter) : null;
+      return jsonOut_({ success: true, csv: exportToCsv_(filterObj) });
+    }
+
     case 'updateStatus':
       return jsonOut_(JSON.parse(updateStatus_(body.id, body.status, body.notes, body.skipEmail)));
 
