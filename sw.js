@@ -1,4 +1,5 @@
-const CACHE_NAME = 'stpu-admin-cache-v8';
+const CACHE_PREFIX = 'stpu-admin-cache-';
+const CACHE_NAME = CACHE_PREFIX + 'v9';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -6,63 +7,37 @@ const ASSETS_TO_CACHE = [
   './icon-192.png',
   './icon-512.png',
 ];
+const SHELL_URLS = new Set(ASSETS_TO_CACHE.map(path => new URL(path, self.registration.scope).href));
 
 self.addEventListener('install', function(event) {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(function(cache) {
-      return cache.addAll(ASSETS_TO_CACHE);
-    })
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(ASSETS_TO_CACHE.map(path => new Request(new URL(path, self.registration.scope), { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', function(event) {
   event.waitUntil(
-    caches.keys().then(function(keys) {
-      return Promise.all(
-        keys.filter(function(key) { return key !== CACHE_NAME; })
-            .map(function(key) { return caches.delete(key); })
-      );
-    })
+    caches.keys()
+      .then(keys => Promise.all(
+        keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+          .map(key => caches.delete(key))
+      ))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
-// Network-first untuk GAS API calls, cache-first untuk shell statik
 self.addEventListener('fetch', function(event) {
-  const url = event.request.url;
+  if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  url.search = '';
+  if (!SHELL_URLS.has(url.href)) return;
 
-  // GAS API — sentiasa ambil data terkini, jangan cache
-  if (url.indexOf('script.google.com') !== -1 || url.indexOf('script.googleusercontent.com') !== -1) {
-    event.respondWith(
-      fetch(event.request).catch(function() {
-        const requestUrl = new URL(event.request.url);
-        const callback = requestUrl.searchParams.get('callback');
-        if (callback) {
-          return new Response(
-            callback + '(' + JSON.stringify({ success: false, error: 'Tiada sambungan internet.' }) + ')',
-            { headers: { 'Content-Type': 'application/javascript' } }
-          );
-        }
-
-        return new Response(
-          JSON.stringify({ success: false, error: 'Tiada sambungan internet.' }),
-          { headers: { 'Content-Type': 'application/json' } }
-        );
-      })
-    );
-    return;
+  const offline = () => caches.open(CACHE_NAME).then(cache => cache.match(url.href));
+  if (event.request.mode === 'navigate') {
+    event.respondWith(fetch(event.request).catch(offline));
+  } else {
+    event.respondWith(offline().then(response => response || fetch(event.request)));
   }
-
-  // Shell statik — cache-first
-  event.respondWith(
-    caches.match(event.request).then(function(cached) {
-      return cached || fetch(event.request).then(function(response) {
-        return caches.open(CACHE_NAME).then(function(cache) {
-          cache.put(event.request, response.clone());
-          return response;
-        });
-      });
-    })
-  );
 });

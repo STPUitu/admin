@@ -29,9 +29,6 @@ const COL_UPDATEDBY = 'DIKEMASKINI OLEH';
 const STATUS_LIST = ['Baru','Disahkan','Sedang Diproses','Siap Kutip','Selesai','Dibatalkan','Tak Ambil'];
 
 // ------------------------------------------------------------------
-// ENTRY POINT — GET
-// ------------------------------------------------------------------
-// ------------------------------------------------------------------
 // AUTH — token sesi (disimpan di CacheService, 6 jam)
 // ------------------------------------------------------------------
 function issueToken_() {
@@ -46,21 +43,10 @@ function validateAuth_(params) {
   return { success: false, code: 'AUTH', error: 'Sesi tamat. Sila log masuk semula.' };
 }
 
-function apiErrorOut_(obj, params) {
-  const cb = params && params.callback;
-  return ContentService
-    .createTextOutput(cb ? cb + '(' + JSON.stringify(obj) + ')' : JSON.stringify(obj))
-    .setMimeType(cb ? ContentService.MimeType.JAVASCRIPT : ContentService.MimeType.JSON);
-}
-
 function doGet(e) {
   const params = (e && e.parameter) || {};
-  const action = params.action;
-  if (params.callback && !/^[A-Za-z_$][\w$]{0,60}$/.test(params.callback)) delete params.callback;
-
-  if (action) {
-    // API GET/JSONP dimatikan: token tidak boleh lagi dalam URL. Guna POST sahaja.
-    return apiErrorOut_({ success: false, error: 'Kaedah tidak disokong. Guna dashboard rasmi.' }, params);
+  if (params.action) {
+    return jsonOut_({ success: false, error: 'Kaedah tidak disokong. Guna dashboard rasmi.' });
   }
 
   // Dashboard kini di GitHub Pages sahaja
@@ -89,84 +75,10 @@ function doPost(e) {
   }
 }
 
-function debugEmailRow15_() {
-  var ss = SpreadsheetApp.openById('1HbXJUqBOyu-dUixgaPNlFfZhPqLibq_AeVju2JfbYfU');
-  var sheet = ss.getSheetByName('Form Responses 1');
-  var data = sheet.getDataRange().getValues();
-  var headers = data[0];
-  Logger.log('Headers: ' + JSON.stringify(headers));
-  Logger.log('Row 2: ' + JSON.stringify(data[1]));
-}
-
-// ------------------------------------------------------------------
-// API ROUTER — GET
-// ------------------------------------------------------------------
-function handleApiGet_(action, params) {
-  var result;
-
-  switch (action) {
-    case 'getAllData':
-      result = getAllData_();
-      break;
-
-    case 'getAllFeedback':
-      result = getAllFeedback_();
-      break;
-
-    case 'checkLogin':
-      result = checkLogin_(params.username, params.password);
-      break;
-
-    case 'exportCsv': {
-      const filterParams = params.filter ? JSON.parse(params.filter) : null;
-      const csv = exportToCsv_(filterParams);
-      if (params.callback) {
-        return ContentService
-          .createTextOutput(params.callback + '(' + JSON.stringify(csv) + ')')
-          .setMimeType(ContentService.MimeType.JAVASCRIPT);
-      }
-      return ContentService
-        .createTextOutput(csv)
-        .setMimeType(ContentService.MimeType.CSV);
-    }
-
-    case 'updateStatus': {
-      var _id        = params.id;
-      var _status    = params.status;
-      var _notes     = params.notes || '';
-      var _skipEmail = params.skipEmail === 'true';
-      result = updateStatus_(_id, _status, _notes, _skipEmail);
-      break;
-    }
-
-    case 'updateStatusBatch': {
-      var _ids     = JSON.parse(params.ids || '[]');
-      var _status2 = params.status;
-      var _notes2  = params.notes || '';
-      result = updateStatusBatch_(_ids, _status2, _notes2);
-      break;
-    }
-
-    default:
-      result = JSON.stringify({ success: false, error: 'Action tidak dikenali: ' + action });
-  }
-
-  if (params.callback) {
-    return ContentService
-      .createTextOutput(params.callback + '(' + result + ')')
-      .setMimeType(ContentService.MimeType.JAVASCRIPT);
-  }
-
-  return jsonOut_(JSON.parse(result));
-}
-
-// ------------------------------------------------------------------
-// API ROUTER — POST
-// ------------------------------------------------------------------
 function handleApiPost_(action, body) {
   switch (action) {
     case 'checkLogin':
-      return jsonOut_(JSON.parse(checkLogin_(body.username, body.password)));
+      return jsonOut_({ success: false, error: 'Log masuk kata laluan telah dimatikan. Sila guna Google Sign-In.' });
 
     case 'googleLogin':
       return jsonOut_(JSON.parse(googleLogin_(body.credential)));
@@ -203,39 +115,6 @@ function jsonOut_(obj) {
 }
 
 // ------------------------------------------------------------------
-// LOGIN — credentials dari Script Properties (bukan hardcoded)
-// ------------------------------------------------------------------
-function checkLogin_(username, password) {
-  // Log masuk kata laluan dimatikan — guna Google Sign-In (googleLogin_) sahaja
-  return JSON.stringify({ success: false, error: 'Log masuk kata laluan telah dimatikan. Sila guna Google Sign-In.' });
-  try {
-    const props     = PropertiesService.getScriptProperties();
-    const validUser = props.getProperty('ADMIN_USERNAME');
-    const validPass = props.getProperty('ADMIN_PASSWORD');
-
-    if (!validUser || !validPass) {
-      return JSON.stringify({ success: false, error: 'Konfigurasi admin tidak dijumpai.' });
-    }
-
-    const cache = CacheService.getScriptCache();
-    const fails = Number(cache.get('login_fails') || 0);
-    if (fails >= 10) {
-      return JSON.stringify({ success: false, error: 'Terlalu banyak cubaan gagal. Cuba lagi dalam 15 minit.' });
-    }
-
-    if (username === validUser && password === validPass) {
-      cache.remove('login_fails');
-      return JSON.stringify({ success: true, token: issueToken_() });
-    }
-
-    cache.put('login_fails', String(fails + 1), 900);
-    return JSON.stringify({ success: false, error: 'Username atau password salah.' });
-  } catch(e) {
-    return JSON.stringify({ success: false, error: e.message });
-  }
-}
-
-// ------------------------------------------------------------------
 // HELPER: Cari sheet ikut GID
 // ------------------------------------------------------------------
 function getSheetByGid_(spreadsheet, gid) {
@@ -243,7 +122,7 @@ function getSheetByGid_(spreadsheet, gid) {
   for (var i = 0; i < sheets.length; i++) {
     if (sheets[i].getSheetId() == gid) return sheets[i];
   }
-  return spreadsheet.getSheets()[0];
+  throw new Error('Tab sumber tempahan tidak ditemui.');
 }
 
 // ------------------------------------------------------------------
@@ -313,7 +192,7 @@ function sendStatusEmail_(buyerEmail, buyerName, productLabel, status, notes) {
       'Siap Kutip'      : { bm: '📦 Siap Kutip',       en: 'Ready for Collection' },
       'Selesai'         : { bm: '🎉 Selesai',          en: 'Completed' },
       'Dibatalkan'      : { bm: '❌ Dibatalkan',        en: 'Cancelled' },
-      'Tak Ambil'       : { bm: '⚠️ Tak Ambil',        en: 'Uncollected' }
+      'Tak Ambil'       : { bm: '⚠️ Tidak Ambil',        en: 'Uncollected' }
     };
 
     var statusInfo   = statusMap[status] || { bm: status, en: status };
@@ -432,7 +311,7 @@ function getAllData_() {
         };
 
         headers.forEach(function(h, idx) {
-          if (!h || h === '') return;
+          if (!h || h.startsWith('_')) return;
           if (isStatusCol(h)) return;
 
           var val = row[idx];
@@ -490,7 +369,7 @@ function getAllFeedback_() {
         };
 
         headers.forEach(function(h, idx) {
-          if (!h || h === '') return;
+          if (!h || h.startsWith('_')) return;
           var val = row[idx];
           if (val instanceof Date) {
             val = Utilities.formatDate(val, Session.getScriptTimeZone(), 'dd/MM/yyyy HH:mm:ss');
@@ -517,15 +396,15 @@ function updateStatusCore_(id, status, notes, skipEmail) {
       return JSON.stringify({ success: false, error: 'Status tidak sah.' });
     }
 
-    var parts = id.split('__');
-    if (parts.length < 3) return JSON.stringify({ success: false, error: 'ID tidak sah.' });
-
-    var sourceId  = parts[0];
-    var gid       = parseInt(parts[1]);
-    var rowIndex  = parseInt(parts[2]);
+    const [sourceId, gid, row] = id.split('__');
+    const rowIndex = Number(row);
 
     var ss    = SpreadsheetApp.openById(sourceId);
     var sheet = getSheetByGid_(ss, gid);
+
+    if (rowIndex < 2 || rowIndex > sheet.getLastRow()) {
+      return JSON.stringify({ success: false, error: 'Baris tempahan tidak ditemui.' });
+    }
 
     var iStatus    = getOrCreateColumn_(sheet, COL_STATUS)    + 1;
     var iNota      = getOrCreateColumn_(sheet, COL_NOTA)      + 1;
@@ -536,7 +415,7 @@ function updateStatusCore_(id, status, notes, skipEmail) {
     var user = Session.getActiveUser().getEmail() || 'Admin';
 
     sheet.getRange(rowIndex, iStatus).setValue(status);
-    sheet.getRange(rowIndex, iNota).setValue(notes || '');
+    sheet.getRange(rowIndex, iNota).setValue(notes && notes.startsWith('=') ? "'" + notes : notes);
     sheet.getRange(rowIndex, iUpdated).setValue(now);
     sheet.getRange(rowIndex, iUpdatedBy).setValue(user);
 
@@ -595,8 +474,9 @@ function updateStatusCore_(id, status, notes, skipEmail) {
 // KEMASKINI STATUS BATCH
 // ------------------------------------------------------------------
 function updateStatus_(id, status, notes, skipEmail) {
-  const p = String(id || '').split('__');
-  const okSource = SOURCES.some(function(s) { return s.id === p[0] && String(s.gid) === String(parseInt(p[1])); });
+  const parts = typeof id === 'string' && id.match(/^([\w-]+)__(\d+)__(\d+)$/);
+  const okSource = parts && Number.isSafeInteger(Number(parts[3])) &&
+    SOURCES.some(function(source) { return source.id === parts[1] && String(source.gid) === parts[2]; });
   if (!okSource) return JSON.stringify({ success: false, error: 'ID tidak sah.' });
 
   const lock = LockService.getScriptLock();
@@ -604,28 +484,41 @@ function updateStatus_(id, status, notes, skipEmail) {
     return JSON.stringify({ success: false, error: 'Sistem sibuk, sila cuba lagi.' });
   }
   try {
-    return updateStatusCore_(id, status, notes, skipEmail === true || skipEmail === 'true');
+    const result = updateStatusCore_(id, statusForSheet_(status), String(notes || ''), skipEmail === true || skipEmail === 'true');
+    SpreadsheetApp.flush();
+    return result;
   } finally {
     lock.releaseLock();
   }
 }
 
+function statusForSheet_(status) {
+  return status === 'Tidak Ambil' ? 'Tak Ambil' : status;
+}
+
+function statusForDisplay_(status) {
+  const label = String(status || '').trim();
+  if (/^siap\s*kutip$/i.test(label)) return 'Sedang Diproses';
+  if (/^tak\s*ambil$/i.test(label)) return 'Tidak Ambil';
+  return label || 'Baru';
+}
+
 function updateStatusBatch_(ids, status, notes) {
   try {
-    if (STATUS_LIST.indexOf(status) < 0) {
-      return JSON.stringify({ success: false, error: 'Status tidak sah.' });
+    if (!Array.isArray(ids) || !ids.length || STATUS_LIST.indexOf(statusForSheet_(status)) < 0) {
+      return JSON.stringify({ success: false, error: 'Pilihan rekod atau status tidak sah.' });
     }
 
-    var count  = 0;
+    var updatedIds = [];
     var errors = [];
 
-    ids.forEach(function(id) {
+    [...new Set(ids)].forEach(function(id) {
       var res = JSON.parse(updateStatus_(id, status, notes, true));
-      if (res.success) count++;
+      if (res.success) updatedIds.push(id);
       else errors.push(res.error);
     });
 
-    return JSON.stringify({ success: true, count: count, errors: errors });
+    return JSON.stringify({ success: true, count: updatedIds.length, updatedIds: updatedIds, errors: errors });
   } catch(e) {
     return JSON.stringify({ success: false, error: e.message });
   }
@@ -642,7 +535,7 @@ function exportToCsv_(filterParams) {
     var f = typeof filterParams === 'string' ? JSON.parse(filterParams) : filterParams;
 
     if (f.source && f.source !== 'all') filtered = filtered.filter(function(r) { return r._source === f.source; });
-    if (f.status && f.status !== 'all') filtered = filtered.filter(function(r) { return r._status === f.status; });
+    if (f.status && f.status !== 'all') filtered = filtered.filter(function(r) { return statusForDisplay_(r._status) === statusForDisplay_(f.status); });
 
     if (f.month && f.month !== 'all') {
       filtered = filtered.filter(function(r) {
@@ -674,12 +567,12 @@ function exportToCsv_(filterParams) {
   var displayHeaders = ['Sumber Produk','Status Tempahan','Nota Admin','Dikemaskini Pada','Dikemaskini Oleh'];
   var allHeaders     = contentHeaders.concat(displayHeaders);
 
-  var rows = [allHeaders.join(',')];
+  var rows = [allHeaders.map(csvCell_).join(',')];
   filtered.forEach(function(row) {
     var vals = contentHeaders.map(function(h) {
       return csvCell_(row[h]);
     }).concat(extraCols.map(function(k) {
-      return csvCell_(row[k]);
+      return csvCell_(k === '_status' ? statusForDisplay_(row[k]) : row[k]);
     }));
     rows.push(vals.join(','));
   });
@@ -690,7 +583,7 @@ function exportToCsv_(filterParams) {
 // Neutralkan formula spreadsheet dalam CSV (=, +, -, @, tab, CR) — elak CSV injection
 function csvCell_(v) {
   var s = String(v === undefined || v === null ? '' : v);
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  if (/^(?:[\t\r\n]|\s*[=+\-@])/.test(s)) s = "'" + s;
   return '"' + s.replace(/"/g, '""') + '"';
 }
 
