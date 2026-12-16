@@ -44,7 +44,6 @@ Token sesi (CacheService, 6 jam) disahkan di `doPost` untuk semua action kecuali
 UI penuh dashboard. Mengandungi:
 - Keseluruhan UI (sidebar, hamburger menu, semua page)
 - `GAS_URL` — URL GAS `/exec` deployment
-- `API_KEY` — API key admin yang dihantar bersama setiap request GAS JSONP
 - `gasCall()` — helper fetch POST untuk semua panggilan API
 - `gasGet()` / `gasPost()` — wrapper (kedua-duanya guna `gasCall()` POST)
 - Pendaftaran `sw.js` untuk keupayaan PWA
@@ -53,25 +52,21 @@ UI penuh dashboard. Mengandungi:
 - Contact Assist dalam modal tempahan: WhatsApp, Email, dan Copy Mesej berdasarkan status semasa yang dipilih
 
 ### `Index.html` (I besar) — GAS Project
-Template lama yang diserve oleh `doGet()` apabila tiada parameter `?action`. Kini **tidak digunakan lagi** — UI sudah berpindah ke GitHub Pages. Kekalkan sebagai backup sahaja.
+Salinan UI GAS lama untuk rujukan. Dashboard aktif berada di GitHub Pages.
 
 ### `Code.gs` — GAS Project
 Backend pure API. `doGet(e)` melakukan routing:
 - Ada `?action` → ditolak (API GET/JSONP dimatikan); API hanya melalui `doPost`
-- Tiada `?action` → serve `Index.html` (legacy fallback)
+- Tiada `?action` → pautan ke dashboard di GitHub Pages
 
-Fungsi API yang disokong: `getAllData`, `getAllFeedback`, `checkLogin`, `exportToCsv`, `updateStatus`, `updateStatusBatch`.
+Fungsi API yang disokong: `getAllData`, `getAllFeedback`, `googleLogin`, `exportCsv`, `updateStatus`, `updateStatusBatch`.
 
 **GAS deployment mesti di-set:**
 - Execute as: **Me (tempahanitu@gmail.com)**
 - Who has access: **Anyone** ← bukan "Anyone with Google account"
 
 ### `sw.js` — GitHub Pages
-Service Worker. Strategi cache:
-- Cache name: `stpu-admin-cache-v2`
-- Request ke `script.google.com` dan `script.googleusercontent.com` → **network-first**, fallback JSON error bila offline
-- Jika request offline ada parameter `callback`, fallback dibalas sebagai JSONP sah: `callback(errorObject)`
-- Fail shell (HTML/CSS/JS/icon) → **cache-first**
+Service worker `stpu-admin-cache-v9` menyimpan shell statik dalam skop `/admin/`. Navigasi mencuba rangkaian dahulu, kemudian shell cache jika offline. Panggilan GAS melalui rangkaian.
 
 ### `manifest.json` — GitHub Pages
 PWA manifest. `name: "STPU Admin — Dashboard Tempahan ITU"`, scope `./`, orientation `"any"`.
@@ -194,8 +189,6 @@ Contact Assist adalah **frontend-only**. Ia tidak auto-send apa-apa, tidak menul
 
 - **GAS Akaun**: tempahanitu@gmail.com
 - **GitHub Repo**: https://github.com/STPUitu/admin
-- **Credentials**: disimpan dalam GAS Script Properties (bukan hardcoded)
-- **Required Script Properties**: `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_API_KEY`
 
 ## Log masuk (Dis 2026)
 - Log masuk **Google Sign-In sahaja** (projek OAuth "STPU Sign-In", origin https://stpuitu.github.io). Token ID dihantar secara POST ke GAS (`googleLogin`), disahkan di server (aud, iss, exp, email_verified) dan e-mel mesti ada dalam `ADMIN_EMAILS` (`Code.js`): tempahanitu@gmail.com, burn.kajang@gmail.com, nuradibah@dvs.gov.my.

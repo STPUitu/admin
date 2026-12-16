@@ -689,6 +689,7 @@ function isLoggedIn() { return sessionStorage.getItem(SESSION_KEY) === 'ok' && !
 
 window.onload = function() {
   initGoogleLogin();
+  if (window.location.hash === '#orders') showPage('orders');
   if (isLoggedIn()) {
     document.getElementById('loginScreen').classList.add('hidden');
     loadAllData();
@@ -760,12 +761,10 @@ document.getElementById('logoutModal').addEventListener('click', function(e) { i
 function loadAllData() {
   showLoading(true);
 
-  // ← DULU: google.script.run.getAllData()
-  // ← SEKARANG: fetch ke GAS dengan ?action=getAllData
-  gasGet({ action: 'getAllData' })
+  return gasGet({ action: 'getAllData' })
     .then(function(data) {
-      // GAS return array terus (bukan JSON string lagi)
-      allData = Array.isArray(data) ? data : JSON.parse(data);
+      if (!Array.isArray(data)) throw new Error(data && data.error || 'Respons tempahan tidak sah.');
+      allData = data;
       allData.forEach(function(row){ row._status = normalizeStatusClient(row._status); });
       buildDynamicHeaders();
       buildFilters();
@@ -786,11 +785,13 @@ function loadFeedbackData() {
   // ← DULU: google.script.run.getAllFeedback()
   gasGet({ action: 'getAllFeedback' })
     .then(function(data) {
-      allFeedback = Array.isArray(data) ? data : JSON.parse(data);
+      if (!Array.isArray(data)) throw new Error(data && data.error || 'Respons maklum balas tidak sah.');
+      allFeedback = data;
       buildFbHeaders();
       applyFbFilter();
     })
     .catch(function(err) {
+      fbLoaded = false;
       document.getElementById('fbCardList').innerHTML =
         '<div class="empty-state"><div class="big-icon">⚠️</div><p>Ralat memuatkan maklumbalas: ' + escHtml(err.message) + '</p></div>';
     });
@@ -849,14 +850,21 @@ function buildFilters() {
 
   ['filterSource','expSource'].forEach(function(id) {
     var el = document.getElementById(id);
-    el.innerHTML = el.children[0].outerHTML;
-    srcs.forEach(function(s) { el.innerHTML += '<option value="'+s+'">'+s+'</option>'; });
+    var previous = el.value;
+    el.options.length = 1;
+    srcs.forEach(function(source) { el.add(new Option(source, source)); });
+    if (srcs.includes(previous)) el.value = previous;
   });
   ['filterYear','expYear','statsYear'].forEach(function(id) {
     var el = document.getElementById(id);
-    el.innerHTML = el.children[0].outerHTML;
-    yearsSorted.forEach(function(y) { el.innerHTML += '<option value="'+y+'">'+y+'</option>'; });
-    if (id === 'statsYear') { var cy = new Date().getFullYear().toString(); if (yearsSorted.includes(cy)) el.value = cy; }
+    var previous = el.value;
+    el.options.length = 1;
+    yearsSorted.forEach(function(year) { el.add(new Option(year, year)); });
+    if (id === 'statsYear' && el.dataset.initialised !== 'true') {
+      previous = String(new Date().getFullYear());
+      el.dataset.initialised = 'true';
+    }
+    if (yearsSorted.includes(previous)) el.value = previous;
   });
 }
 
@@ -911,14 +919,14 @@ function renderOrdersTable() {
   var showCols = dynamicHeaders.slice(0, Math.min(dynamicHeaders.length, 6));
 
   thead.innerHTML = '<tr><th><input type="checkbox" id="chkAll" onchange="toggleAll(this.checked)"></th><th>#</th><th>Sumber</th>'
-    + showCols.map(function(h){return '<th title="'+h+'">'+truncate(h,18)+'</th>';}).join('') + '<th>Status</th><th>Tindakan</th></tr>';
+    + showCols.map(function(h){return '<th title="'+escHtml(h)+'">'+escHtml(truncate(h,18))+'</th>';}).join('') + '<th>Status</th><th>Tindakan</th></tr>';
 
   if (page.length === 0) {
     tbody.innerHTML = '<tr class="no-data"><td colspan="'+(showCols.length+5)+'"><div class="empty-state"><div class="big-icon">📭</div><p>Tiada rekod dijumpai</p></div></td></tr>';
     mobileCards.innerHTML = '<div class="empty-state"><div class="big-icon">📭</div><p>Tiada rekod dijumpai</p></div>';
   } else {
     tbody.innerHTML = page.map(function(row, i) {
-      var cols = showCols.map(function(h){return '<td title="'+escHtml(String(row[h]||''))+'">'+truncate(escHtml(String(row[h]||'')),30)+'</td>';}).join('');
+      var cols = showCols.map(function(h){return '<td title="'+escHtml(String(row[h]||''))+'">'+escHtml(truncate(String(row[h] ?? ''),30))+'</td>';}).join('');
       return '<tr class="'+(selectedIds.has(row._id)?'selected':'')+'" data-id="'+escHtml(row._id)+'">'
         +'<td><input type="checkbox" class="rowChk" value="'+escHtml(row._id)+'" '+(selectedIds.has(row._id)?'checked':'')+' onchange="toggleRow(this)"></td>'
         +'<td style="color:var(--gray);font-size:11px;">'+(start+i+1)+'</td>'
@@ -1004,11 +1012,31 @@ function applyBulkStatus() {
   gasPost({ action: 'updateStatusBatch', ids: ids, status: status, notes: '' })
     .then(function(res) {
       showLoading(false);
-      if(res.success){
-        ids.forEach(function(id){var r=allData.find(function(x){return x._id===id;}); if(r) r._status=status;});
-        clearSelection(); applyFilter(); renderDashboard();
-        showToast('✅ '+res.count+' rekod dikemaskini → '+status,'success');
-      } else showToast('❌ '+res.error,'error');
+      if (!res.success) {
+        showToast('❌ ' + res.error, 'error');
+        return;
+      }
+
+      var failures = ids.length - res.count;
+      if (Array.isArray(res.updatedIds) || failures === 0) {
+        var updatedIds = new Set(res.updatedIds || ids);
+        allData.forEach(function(row) {
+          if (updatedIds.has(row._id)) {
+            row._status = status;
+            row._notes = '';
+          }
+        });
+        applyFilter();
+        renderDashboard();
+      } else {
+        loadAllData();
+      }
+      var summary = res.count + ' rekod dikemas kini';
+      if (failures > 0) {
+        showToast('⚠️ ' + summary + ', ' + failures + ' gagal. ' + ((res.errors || [])[0] || ''), 'error');
+      } else {
+        showToast('✅ ' + summary + ' → ' + status, 'success');
+      }
     })
     .catch(function(err){ showLoading(false); showToast('❌ '+err.message,'error'); });
 }
@@ -1050,7 +1078,7 @@ function openModal(id) {
     +'<div class="form-group"><label>Status Semasa</label><select id="modalStatus">'
     +['Baru','Disahkan','Sedang Diproses','Selesai','Tidak Ambil','Dibatalkan'].map(function(s){return '<option'+(row._status===s?' selected':'')+'>'+s+'</option>';}).join('')
     +'</select></div><div class="form-group"><label>Nota Admin (Pilihan)</label><textarea id="modalNotes" placeholder="Contoh: Pembeli dah bayar deposit...">'+escHtml(row._notes||'')+'</textarea></div>'
-    +(row._updatedAt?'<small style="color:var(--gray);font-size:11px;">Dikemaskini: '+row._updatedAt+' oleh '+row._updatedBy+'</small>':'')
+    +(row._updatedAt?'<small style="color:var(--gray);font-size:11px;">Dikemaskini: '+escHtml(row._updatedAt)+' oleh '+escHtml(row._updatedBy || '')+'</small>':'')
     +'</div><hr class="divider"><div style="background:#fff;border-radius:8px;padding:14px;border:1.5px solid #e5e7eb;">'
     +'<div style="font-size:13px;font-weight:700;color:var(--green-dark);margin-bottom:10px;">📞 Hubungi Pembeli</div>'
     +'<div style="display:flex;flex-wrap:wrap;gap:8px;">'
@@ -1130,17 +1158,18 @@ function copyBuyerMessage() {
 
 function saveStatus() {
   if(!currentModalId) return;
+  var id = currentModalId;
   var status = document.getElementById('modalStatus').value;
   var notes  = document.getElementById('modalNotes').value;
   document.getElementById('btnSave').disabled = true;
 
   // ← DULU: google.script.run.updateStatus(currentModalId, status, notes)
-  gasPost({ action: 'updateStatus', id: currentModalId, status: status, notes: notes, skipEmail: false })
+  gasPost({ action: 'updateStatus', id: id, status: status, notes: notes, skipEmail: false })
     .then(function(res) {
       document.getElementById('btnSave').disabled = false;
       if(res.success){
-        var r=allData.find(function(x){return x._id===currentModalId;}); if(r){r._status=status;r._notes=notes;}
-        closeModal(); applyFilter(); renderDashboard();
+        var r=allData.find(function(x){return x._id===id;}); if(r){r._status=status;r._notes=notes;}
+        if (currentModalId === id) closeModal(); applyFilter(); renderDashboard();
         showToast('✅ Status berjaya dikemaskini!','success');
       } else showToast('❌ '+res.error,'error');
     })
@@ -1177,7 +1206,10 @@ function renderDashboard() {
     return '<div style="background:#fff;border-radius:8px;padding:14px;border-left:4px solid '+colors[i%colors.length]+';box-shadow:var(--shadow);"><div style="font-size:22px;font-weight:800;">'+c+'</div><div style="font-size:12px;color:var(--gray);margin-top:3px;">'+escHtml(n)+'</div></div>';
   }).join('');
 
-  var recent=[...allData].slice(-10).reverse();
+  var recent = allData.map(function(row) {
+    var date = parseRowDate(row);
+    return { row: row, time: date ? date.getTime() : -Infinity };
+  }).sort(function(a, b) { return b.time - a.time; }).slice(0, 10).map(function(entry) { return entry.row; });
   document.getElementById('recentTbody').innerHTML=recent.map(function(row,i){
     var tsKey=getTimestampKey(row); var nameKey=getNameKey(row); var phoneKey=getPhoneKey(row);
     var ts=tsKey?String(row[tsKey]).substring(0,16):'—';

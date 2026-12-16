@@ -17,26 +17,11 @@
 
 URL `/exec` kekal sama selepas deploy — tiada perubahan diperlukan pada `EXEC_URL` dalam `index.html`.
 
-### Script Properties wajib
+### Semakan selepas deploy GAS
 
-Dalam GAS editor, pastikan **Project Settings → Script Properties** mengandungi:
-
-| Property | Kegunaan |
-|----------|----------|
-| `ADMIN_USERNAME` | Username login admin |
-| `ADMIN_PASSWORD` | Password login admin |
-| `ADMIN_API_KEY` | API key yang disemak oleh backend untuk semua action |
-
-`ADMIN_API_KEY` mesti sepadan dengan `API_KEY` dalam `index.html`. Jika tidak sepadan, semua API action akan ditolak dengan error akses.
-
-### Bila wajib New Version:
-- Selepas sebarang edit pada `Code.js`
-- Selepas tambah/ubah fungsi yang dipanggil oleh `callApi()`
-- Selepas tambah scope GAS baharu (contoh: MailApp, DriveApp)
-- Selepas ubah validasi backend seperti `ADMIN_API_KEY`
-- Selepas ubah status rasmi atau normalisasi legacy status
-
-Perubahan cleanup status rasmi mengubah `Code.js`, jadi GAS deployment mesti dikemaskini menggunakan **New version** sebelum backend production membaca normalisasi terkini.
+- Semak Google Sign-In menggunakan akaun dalam `ADMIN_EMAILS`.
+- Uji simpan status `Tidak Ambil`, kemas kini pukal dengan keputusan separa, dan eksport CSV pada rekod ujian.
+- Deploy GAS sebelum frontend untuk mengaktifkan keputusan pukal per rekod dan padanan status CSV.
 
 ### Jika tambah scope baharu:
 Scope baharu memerlukan authorization sebelum boleh deploy:
@@ -67,7 +52,7 @@ GitHub Pages auto-update dalam masa ~1-2 minit selepas push.
 ### Nota frontend semasa
 
 - `index.html` menghantar POST `text/plain` (JSON) dengan token sesi dalam badan permintaan (bukan URL). API GET/JSONP dimatikan sejak GAS v35 (8 Dis 2026)
-- Service Worker cache semasa: `stpu-admin-cache-v8`
+- Service Worker cache semasa: `stpu-admin-cache-v9`
 - `sw.js` menggunakan network-first untuk `script.google.com` dan `script.googleusercontent.com`
 - `manifest.json` menggunakan orientation `"any"`
 - Status rasmi tempahan: `Baru`, `Disahkan`, `Sedang Diproses`, `Selesai`, `Tidak Ambil`, `Dibatalkan`
