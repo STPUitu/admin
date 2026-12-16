@@ -66,7 +66,7 @@ Fungsi API yang disokong: `getAllData`, `getAllFeedback`, `googleLogin`, `export
 - Who has access: **Anyone** ← bukan "Anyone with Google account"
 
 ### `sw.js` — GitHub Pages
-Service worker `stpu-admin-cache-v9` menyimpan shell statik dalam skop `/admin/`. Navigasi mencuba rangkaian dahulu, kemudian shell cache jika offline. Panggilan GAS melalui rangkaian.
+Service worker `stpu-admin-cache-v10` menyimpan shell statik dalam skop `/admin/`. Navigasi mencuba rangkaian dahulu, kemudian shell cache jika offline. Panggilan GAS melalui rangkaian.
 
 ### `manifest.json` — GitHub Pages
 PWA manifest. `name: "STPU Admin — Dashboard Tempahan ITU"`, scope `./`, orientation `"any"`.
@@ -171,6 +171,12 @@ Setiap kategori menunjukkan count. Klik kategori akan membuka **Senarai Tempahan
 Pada skrin desktop, Senarai Tempahan kekal menggunakan table sedia ada. Pada skrin mobile, rekod dipaparkan sebagai kad menggunakan `filteredData` dan pagination yang sama seperti table.
 
 Kad mobile memaparkan nama pembeli, sumber/produk, timestamp, nombor telefon jika ada, nombor tempahan jika ada, status badge, dan butang **"✏️ Buka"** untuk membuka modal tempahan.
+
+### Popup 3D dan loading (16 Disember 2026)
+
+Dialog tempahan, maklum balas dan log keluar dipaparkan di tengah skrin. Gunakan Escape, **Tutup**, **Batal** atau klik di luar kad untuk menutup dialog.
+
+Loader tiga blok Clay dipaparkan semasa pengesahan akaun Google, pemuatan dashboard dan maklum balas, simpan status, kemas kini pukal dan penyediaan CSV. Teks loading menyatakan operasi semasa. Tetapan **Kurangkan Gerakan** menghentikan animasi dialog dan blok loader.
 
 ### Hubungi Pembeli / Contact Assist
 

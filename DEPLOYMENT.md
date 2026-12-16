@@ -52,8 +52,9 @@ GitHub Pages auto-update dalam masa ~1-2 minit selepas push.
 ### Nota frontend semasa
 
 - `index.html` menghantar POST `text/plain` (JSON) dengan token sesi dalam badan permintaan (bukan URL). API GET/JSONP dimatikan sejak GAS v35 (8 Dis 2026)
-- Service Worker cache semasa: `stpu-admin-cache-v9`
-- `sw.js` menggunakan network-first untuk `script.google.com` dan `script.googleusercontent.com`
+- Service Worker cache semasa: `stpu-admin-cache-v10`
+- Navigasi dalam skop `/admin/` menggunakan network-first dan kembali ke cache shell jika luar talian. POST ke Apps Script melalui rangkaian.
+- Selepas terbit perubahan popup atau loader, semak log masuk, muat semula dashboard, butiran tempahan, butiran maklum balas dan pengesahan log keluar. Sahkan **Batal** mengekalkan sesi. Guna rekod ujian untuk semak simpan status, kemas kini pukal dan eksport.
 - `manifest.json` menggunakan orientation `"any"`
 - Status rasmi tempahan: `Baru`, `Disahkan`, `Sedang Diproses`, `Selesai`, `Tidak Ambil`, `Dibatalkan`
 - Status lama `Siap Kutip` dinormalisasi kepada `Sedang Diproses`; `Tak Ambil` dinormalisasi kepada `Tidak Ambil`
