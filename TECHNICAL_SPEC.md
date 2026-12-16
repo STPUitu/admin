@@ -18,7 +18,7 @@
 
 ## 4. Service Worker
 
-`stpu-admin-cache-v9` menyimpan shell statik dalam skop `/admin/`. Navigasi mencuba rangkaian dahulu. Semasa aktivasi, worker membuang cache lama yang bernama awalan `stpu-admin-cache-`.
+`stpu-admin-cache-v10` menyimpan shell statik dalam skop `/admin/`. Navigasi mencuba rangkaian dahulu. Semasa aktivasi, worker membuang cache lama yang bernama awalan `stpu-admin-cache-`.
 
 ## 5. ID Rekod (`_id`)
 
@@ -133,16 +133,12 @@ Feature ini frontend-only dalam `index.html` dan tidak memerlukan deployment GAS
 
 ---
 
-## 12. GSAP Animations
+## 12. Popup 3D dan loading
 
-Dashboard menggunakan GSAP 3.12.5 (CDN) untuk animasi:
-
-- **Stats counter**: nombor animate 0 → nilai sebenar (1.2s, `power2.out`)
-- **Stat cards stagger**: fade+scale masuk satu-satu (0.07s delay antara kad)
-- **Page transition**: fade+slide (`y:12 → 0`, 0.28s) bila tukar tab
-- **Modal**: slide up + scale dengan `back.out` bounce
-- **Toast**: bounce masuk dari bawah, slide keluar elegan
-- **Sidebar mobile**: CSS transition handle slide, overlay guna `opacity` + `pointer-events`
+- Butiran tempahan, butiran maklum balas dan pengesahan log keluar menggunakan `dialog` dengan label yang boleh dibaca teknologi bantuan. Fokus kekal di dalam dialog semasa terbuka. Escape, butang tutup atau batal, dan klik di luar kad menutupnya.
+- `showLoading()` menukar teks loader mengikut operasi semasa pengesahan Google, pemuatan dashboard, kemas kini pukal dan eksport CSV. Maklum balas mempunyai loader setempat. Butang simpan status menunjukkan loader dan dinyahaktifkan sepanjang permintaan.
+- Animasi CSS `clay-rise` memberi kesan masuk pada kad dan `clay-step` menggerakkan tiga blok loader. Tetapan `prefers-reduced-motion: reduce` menghentikan kedua-dua gerakan.
+- Ralat simpan boleh dipaparkan di hadapan dialog melalui popover makluman. Dialog dan loader berada dalam `index.html` GitHub Pages.
 
 ---
 
