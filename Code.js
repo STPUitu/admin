@@ -31,9 +31,9 @@ const STATUS_LIST = ['Baru','Disahkan','Sedang Diproses','Siap Kutip','Selesai',
 // ------------------------------------------------------------------
 // AUTH — token sesi (disimpan di CacheService, 6 jam)
 // ------------------------------------------------------------------
-function issueToken_() {
+function issueToken_(email) {
   const t = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
-  CacheService.getScriptCache().put('tok_' + t, '1', 21600);
+  CacheService.getScriptCache().put('tok_' + t, email, 21600);
   return t;
 }
 
@@ -43,6 +43,10 @@ function validateAuth_(params) {
   return { success: false, code: 'AUTH', error: 'Sesi tamat. Sila log masuk semula.' };
 }
 
+function tokenEmail_(tok) {
+  return CacheService.getScriptCache().get('tok_' + tok) || 'Admin';
+}
+
 function doGet(e) {
   const params = (e && e.parameter) || {};
   if (params.action) {
@@ -50,11 +54,7 @@ function doGet(e) {
   }
 
   // Dashboard kini di GitHub Pages sahaja
-  return HtmlService.createHtmlOutput(
-    '<div style="font-family:Arial,sans-serif;text-align:center;margin-top:48px">' +
-    '<p>Dashboard Tempahan ITU telah dipindahkan.</p>' +
-    '<a target="_top" href="https://stpuitu.github.io/admin/" style="background:#1b5e20;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold">Buka Dashboard</a></div>'
-  ).setTitle('Dashboard Tempahan — ITU');
+  return ContentService.createTextOutput('Buka https://stpuitu.github.io/admin/').setMimeType(ContentService.MimeType.TEXT);
 }
 
 // ------------------------------------------------------------------
@@ -77,6 +77,10 @@ function doPost(e) {
 
 function handleApiPost_(action, body) {
   switch (action) {
+    case 'logout':
+      CacheService.getScriptCache().remove('tok_' + body.token);
+      return jsonOut_({ success: true });
+
     case 'checkLogin':
       return jsonOut_({ success: false, error: 'Log masuk kata laluan telah dimatikan. Sila guna Google Sign-In.' });
 
@@ -95,10 +99,10 @@ function handleApiPost_(action, body) {
     }
 
     case 'updateStatus':
-      return jsonOut_(JSON.parse(updateStatus_(body.id, body.status, body.notes, body.skipEmail)));
+      return jsonOut_(JSON.parse(updateStatus_(body.id, body.status, body.notes, body.skipEmail, tokenEmail_(body.token))));
 
     case 'updateStatusBatch':
-      return jsonOut_(JSON.parse(updateStatusBatch_(body.ids, body.status, body.notes)));
+      return jsonOut_(JSON.parse(updateStatusBatch_(body.ids, body.status, body.notes, tokenEmail_(body.token))));
 
     default:
       return jsonOut_({ success: false, error: 'Action tidak dikenali: ' + action });
@@ -390,7 +394,7 @@ function getAllFeedback_() {
 // ------------------------------------------------------------------
 // KEMASKINI STATUS TEMPAHAN
 // ------------------------------------------------------------------
-function updateStatusCore_(id, status, notes, skipEmail) {
+function updateStatusCore_(id, status, notes, skipEmail, adminEmail) {
   try {
     if (STATUS_LIST.indexOf(status) < 0) {
       return JSON.stringify({ success: false, error: 'Status tidak sah.' });
@@ -412,7 +416,7 @@ function updateStatusCore_(id, status, notes, skipEmail) {
     var iUpdatedBy = getOrCreateColumn_(sheet, COL_UPDATEDBY) + 1;
 
     var now  = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd/MM/yyyy HH:mm');
-    var user = Session.getActiveUser().getEmail() || 'Admin';
+    var user = adminEmail || 'Admin';
 
     sheet.getRange(rowIndex, iStatus).setValue(status);
     sheet.getRange(rowIndex, iNota).setValue(notes && notes.startsWith('=') ? "'" + notes : notes);
@@ -473,7 +477,7 @@ function updateStatusCore_(id, status, notes, skipEmail) {
 // ------------------------------------------------------------------
 // KEMASKINI STATUS BATCH
 // ------------------------------------------------------------------
-function updateStatus_(id, status, notes, skipEmail) {
+function updateStatus_(id, status, notes, skipEmail, adminEmail) {
   const parts = typeof id === 'string' && id.match(/^([\w-]+)__(\d+)__(\d+)$/);
   const okSource = parts && Number.isSafeInteger(Number(parts[3])) &&
     SOURCES.some(function(source) { return source.id === parts[1] && String(source.gid) === parts[2]; });
@@ -484,7 +488,7 @@ function updateStatus_(id, status, notes, skipEmail) {
     return JSON.stringify({ success: false, error: 'Sistem sibuk, sila cuba lagi.' });
   }
   try {
-    const result = updateStatusCore_(id, statusForSheet_(status), String(notes || ''), skipEmail === true || skipEmail === 'true');
+    const result = updateStatusCore_(id, statusForSheet_(status), String(notes || ''), skipEmail === true || skipEmail === 'true', adminEmail);
     SpreadsheetApp.flush();
     return result;
   } finally {
@@ -503,7 +507,7 @@ function statusForDisplay_(status) {
   return label || 'Baru';
 }
 
-function updateStatusBatch_(ids, status, notes) {
+function updateStatusBatch_(ids, status, notes, adminEmail) {
   try {
     if (!Array.isArray(ids) || !ids.length || STATUS_LIST.indexOf(statusForSheet_(status)) < 0) {
       return JSON.stringify({ success: false, error: 'Pilihan rekod atau status tidak sah.' });
@@ -513,7 +517,7 @@ function updateStatusBatch_(ids, status, notes) {
     var errors = [];
 
     [...new Set(ids)].forEach(function(id) {
-      var res = JSON.parse(updateStatus_(id, status, notes, true));
+      var res = JSON.parse(updateStatus_(id, status, notes, true, adminEmail));
       if (res.success) updatedIds.push(id);
       else errors.push(res.error);
     });
@@ -597,14 +601,9 @@ const ADMIN_EMAILS = ['tempahanitu@gmail.com', 'burn.kajang@gmail.com', 'nuradib
 function googleLogin_(credential) {
   const GAGAL = JSON.stringify({ success: false, error: 'Akaun Google ini tidak dibenarkan.' });
   try {
-    const cache = CacheService.getScriptCache();
-    const fails = Number(cache.get('glogin_fails') || 0);
-    if (fails >= 20) {
-      return JSON.stringify({ success: false, error: 'Terlalu banyak cubaan gagal. Cuba lagi dalam 15 minit.' });
-    }
     const tok = String(credential || '');
     let ok = false, email = '';
-    if (tok && tok.length <= 4000) {
+    if (tok.length <= 4000 && tok.split('.').length === 3) {
       const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(tok), { muteHttpExceptions: true });
       if (res.getResponseCode() === 200) {
         const p = JSON.parse(res.getContentText());
@@ -616,12 +615,8 @@ function googleLogin_(credential) {
              ADMIN_EMAILS.indexOf(email) >= 0;
       }
     }
-    if (!ok) {
-      cache.put('glogin_fails', String(fails + 1), 900);
-      return GAGAL;
-    }
-    cache.remove('glogin_fails');
-    return JSON.stringify({ success: true, token: issueToken_(), email: email });
+    if (!ok) return GAGAL;
+    return JSON.stringify({ success: true, token: issueToken_(email), email: email });
   } catch (e) {
     return JSON.stringify({ success: false, error: 'Ralat sistem. Sila cuba lagi.' });
   }
