@@ -786,6 +786,7 @@ function initGoogleLogin() {
 function doLogout() { document.getElementById('logoutModal').showModal(); }
 function closeLogoutModal() { document.getElementById('logoutModal').close(); }
 function confirmLogout() {
+  gasPost({ action: 'logout' }).catch(function(){});
   sessionStorage.removeItem(SESSION_KEY);
   sessionStorage.removeItem(TOKEN_KEY);
   document.getElementById('logoutModal').close();
