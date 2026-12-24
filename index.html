@@ -810,13 +810,29 @@ document.getElementById('orderModal').addEventListener('close', function() {
 // ══════════════════════════════════════════════
 //  LOAD DATA
 // ══════════════════════════════════════════════
+// Google Forms kadangkala menukar huruf besar/kecil header ("Email Address" / "Email address").
+// Satukan kunci yang hanya berbeza huruf supaya tidak menjadi dua lajur.
+function samakanKunci(rows) {
+  var rasmi = {};
+  return rows.map(function(row) {
+    var baharu = {};
+    Object.keys(row).forEach(function(k) {
+      if (k.startsWith('_')) { baharu[k] = row[k]; return; }
+      var id = k.trim().toLowerCase();
+      if (!rasmi[id]) rasmi[id] = k;
+      baharu[rasmi[id]] = row[k];
+    });
+    return baharu;
+  });
+}
+
 function loadAllData() {
   showLoading(true, 'Memuatkan dashboard…');
 
   return gasGet({ action: 'getAllData' })
     .then(function(data) {
       if (!Array.isArray(data)) throw new Error(data && data.error || 'Respons tempahan tidak sah.');
-      allData = data;
+      allData = samakanKunci(data);
       allData.forEach(function(row){ row._status = normalizeStatusClient(row._status); });
       buildDynamicHeaders();
       buildFilters();
@@ -873,7 +889,7 @@ function getNameKey(row) {
   return Object.keys(row).find(function(k) { return !k.startsWith('_') && /nama|name/i.test(k); });
 }
 function getPhoneKey(row) {
-  return Object.keys(row).find(function(k) { return !k.startsWith('_') && /telefon|phone|hp|no\./i.test(k); });
+  return Object.keys(row).find(function(k) { return !k.startsWith('_') && /telefon|phone|whatsapp/i.test(k); });
 }
 function getEmailKey(row) {
   return Object.keys(row).find(function(k) { return !k.startsWith('_') && /email/i.test(k); });
@@ -1129,7 +1145,7 @@ function openModal(id) {
     +'<div style="font-size:13px;font-weight:700;color:var(--green-dark);margin-bottom:10px;">⚙️ Kemaskini Status</div>'
     +'<div class="form-group"><label>Status Semasa</label><select id="modalStatus">'
     +['Baru','Disahkan','Sedang Diproses','Selesai','Tidak Ambil','Dibatalkan'].map(function(s){return '<option'+(row._status===s?' selected':'')+'>'+s+'</option>';}).join('')
-    +'</select></div><div class="form-group"><label>Nota Admin (Pilihan)</label><textarea id="modalNotes" placeholder="Contoh: Pembeli dah bayar deposit...">'+escHtml(row._notes||'')+'</textarea></div>'
+    +'</select></div><div class="form-group"><label>Nota Admin (Pilihan)</label><textarea id="modalNotes" placeholder="Contoh: Pembeli akan ambil pada waktu pagi...">'+escHtml(row._notes||'')+'</textarea></div>'
     +(row._updatedAt?'<small style="color:var(--gray);font-size:11px;">Dikemaskini: '+escHtml(row._updatedAt)+' oleh '+escHtml(row._updatedBy || '')+'</small>':'')
     +'</div><hr class="divider"><div style="background:#fff;border-radius:8px;padding:14px;border:1.5px solid #e5e7eb;">'
     +'<div style="font-size:13px;font-weight:700;color:var(--green-dark);margin-bottom:10px;">📞 Hubungi Pembeli</div>'
