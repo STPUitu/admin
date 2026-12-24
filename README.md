@@ -203,3 +203,8 @@ Contact Assist adalah **frontend-only**. Ia tidak auto-send apa-apa, tidak menul
 - Eksport CSV menutup sel berawalan `=`, `+`, `-`, `@` (CSV injection).
 - Log masuk kata laluan lama (`checkLogin_`) dimatikan dalam GAS (Version 33); pemalar `ADMIN_USERNAME`/`ADMIN_PASSWORD` dalam Script Properties tidak lagi digunakan dan boleh dibuang.
 - Pautan masuk: footer laman utama ("Kegunaan admin sahaja") atau terus https://stpuitu.github.io/admin/. Butang Google di /daftar/ ialah untuk pelanggan, bukan admin.
+
+## Tema 3D (24 Disember 2026)
+
+- `tema.css` mengatasi gaya asal: kad nombor, log masuk dan popup 3D. Jadual tempahan kekal rata supaya cepat dibaca.
+- Tempahan baharu datang daripada borang STPU di `tempah` (bukan Google Form) dan masuk ke 6 sheet yang sama.

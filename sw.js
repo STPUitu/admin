@@ -1,8 +1,9 @@
 const CACHE_PREFIX = 'stpu-admin-cache-';
-const CACHE_NAME = CACHE_PREFIX + 'v11';
+const CACHE_NAME = CACHE_PREFIX + 'v12';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
+  './tema.css',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
