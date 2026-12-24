@@ -208,3 +208,7 @@ Contact Assist adalah **frontend-only**. Ia tidak auto-send apa-apa, tidak menul
 
 - `tema.css` mengatasi gaya asal: kad nombor, log masuk dan popup 3D. Jadual tempahan kekal rata supaya cepat dibaca.
 - Tempahan baharu datang daripada borang STPU di `tempah` (bukan Google Form) dan masuk ke 6 sheet yang sama.
+
+## Animasi telur (24 Disember 2026)
+
+`telur.js` dan `telur.css` memaparkan telur di tengah skrin semasa menyimpan: ia bergoyang sehingga server menjawab, kemudian menetas. Fail yang sama digunakan oleh `tempah`, `daftar` dan `admin`; ubah ketiga-tiganya bersama. Tetapan **Kurangkan Gerakan** dihormati.

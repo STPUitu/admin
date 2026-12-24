@@ -358,7 +358,9 @@
     }
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link href="tema.css?v=12" rel="stylesheet">
+<link href="tema.css?v=14" rel="stylesheet">
+<link href="telur.css?v=14" rel="stylesheet">
+<script src="telur.js?v=14"></script>
 </head>
 <body>
 
@@ -1073,14 +1075,14 @@ function applyBulkStatus() {
   var status = document.getElementById('bulkStatus').value;
   if(!status){ showToast('Sila pilih status!','error'); return; }
   if(selectedIds.size===0){ showToast('Tiada rekod dipilih!','error'); return; }
-  showLoading(true, 'Mengemas kini rekod…');
+  var telur = Telur.mula('Mengemas kini rekod…', 'ayam');
   var ids = [...selectedIds];
 
   // ← DULU: google.script.run.updateStatusBatch(ids, status, '')
   gasPost({ action: 'updateStatusBatch', ids: ids, status: status, notes: '' })
     .then(function(res) {
-      showLoading(false);
       if (!res.success) {
+        telur.batal();
         showToast('❌ ' + res.error, 'error');
         return;
       }
@@ -1101,12 +1103,13 @@ function applyBulkStatus() {
       }
       var summary = res.count + ' rekod dikemas kini';
       if (failures > 0) {
+        telur.batal();
         showToast('⚠️ ' + summary + ', ' + failures + ' gagal. ' + ((res.errors || [])[0] || ''), 'error');
       } else {
-        showToast('✅ ' + summary + ' → ' + status, 'success');
+        telur.menetas('Selesai!', summary + ' → ' + status);
       }
     })
-    .catch(function(err){ showLoading(false); showToast('❌ '+err.message,'error'); });
+    .catch(function(err){ telur.batal(); showToast('❌ '+err.message,'error'); });
 }
 
 // ══════════════════════════════════════════════
@@ -1232,6 +1235,8 @@ function saveStatus() {
   var saveButton = document.getElementById('btnSave');
   saveButton.disabled = true;
   saveButton.setAttribute('aria-busy', 'true');
+  var rekod = allData.find(function(x){ return x._id === id; }) || {};
+  var telur = Telur.mula('Menyimpan status…', /puyuh/i.test(rekod._source) ? 'puyuh' : 'ayam');
 
   // ← DULU: google.script.run.updateStatus(currentModalId, status, notes)
   gasPost({ action: 'updateStatus', id: id, status: status, notes: notes, skipEmail: false })
@@ -1239,10 +1244,11 @@ function saveStatus() {
       if(res.success){
         var r=allData.find(function(x){return x._id===id;}); if(r){r._status=status;r._notes=notes;}
         if (currentModalId === id) closeModal(); applyFilter(); renderDashboard();
-        showToast('✅ Status berjaya dikemaskini!','success');
-      } else showToast('❌ '+res.error,'error');
+        return telur.menetas('Status disimpan!', status);
+      }
+      telur.batal(); showToast('❌ '+res.error,'error');
     })
-    .catch(function(err){ showToast('❌ '+err.message,'error'); })
+    .catch(function(err){ telur.batal(); showToast('❌ '+err.message,'error'); })
     .finally(function() {
       saveButton.disabled = false;
       saveButton.removeAttribute('aria-busy');

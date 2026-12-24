@@ -326,7 +326,9 @@ function getAllData_() {
           // FIX v5.2: Guna nama header asal terus — jangan rename dengan _idx
           // Semua spreadsheet ada struktur kolum yang sama, nilai akan overwrite
           // dengan betul dan display konsisten dalam table view
-          obj[h] = (val !== undefined && val !== null) ? val : '';
+          // Google Forms boleh menukar huruf header e-mel; satukan supaya tidak menjadi dua lajur.
+          var kunci = /^e-?mail address$/i.test(h) ? 'Email address' : h;
+          obj[kunci] = (val !== undefined && val !== null) ? val : '';
         });
 
         obj._status    = (iStatus    >= 0 && row[iStatus]    != null && String(row[iStatus]).trim()    !== '') ? String(row[iStatus])    : 'Baru';

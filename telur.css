@@ -1,0 +1,34 @@
+/* Animasi telur STPU (digunakan dengan telur.js) */
+dialog.telur-skrin { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 24px; border: 0; background: transparent; color: #fff; overflow: hidden; }
+dialog.telur-skrin[open] { display: grid; place-items: center; }
+dialog.telur-skrin::backdrop { background: radial-gradient(circle at 50% 42%, #3f8fbd, #12324a 68%); animation: telur-masuk .25s; }
+.telur-isi { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; max-width: 440px; }
+.telur-pentas { position: relative; width: 190px; height: 238px; margin-bottom: 14px; perspective: 800px; }
+.telur-badan { position: absolute; inset: 0; transform-origin: 50% 92%; }
+.telur-kulit, .telur-anak { position: absolute; inset: 0; } .telur-skrin svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.telur-kulit.atas { clip-path: polygon(-20% -20%, 120% -20%, 120% 58%, 92% 66%, 78% 57%, 64% 68%, 50% 57%, 36% 68%, 22% 57%, 8% 66%, -20% 58%); }
+.telur-kulit.bawah { clip-path: polygon(-20% 58%, 8% 66%, 22% 57%, 36% 68%, 50% 57%, 64% 68%, 78% 57%, 92% 66%, 120% 58%, 120% 120%, -20% 120%); }
+.telur-anak { opacity: 0; }
+.telur-bayang { position: absolute; left: 50%; bottom: -14px; width: 130px; height: 18px; margin-left: -65px; border-radius: 50%; background: #061b2a80; }
+.telur-kilat { position: absolute; inset: -160px; border-radius: 50%; background: radial-gradient(circle, #fff, #ffe58a 30%, transparent 66%); opacity: 0; }
+.telur-serpih { position: absolute; inset: 0; } .telur-serpih i { position: absolute; left: 50%; top: 50%; width: 13px; height: 22px; margin: -11px; border-radius: 70% 10% 70% 10%; background: #ffc531; opacity: 0; }
+.telur-serpih i:nth-child(3n) { background: #8fd07a; } .telur-serpih i:nth-child(3n+1) { background: #fff; }
+#telurTajuk { font: 800 clamp(24px, 6vw, 34px)/1.12 'Baloo 2', 'Nunito Sans', sans-serif; text-shadow: 0 3px 0 #061b2a; text-wrap: balance; }
+#telurTeks { font: 700 17px/1.45 'Nunito Sans', 'Segoe UI', sans-serif; overflow-wrap: anywhere; }
+[data-babak=jatuh] .telur-badan { animation: telur-jatuh .65s cubic-bezier(.3,1.4,.5,1) both; }
+[data-babak=goyang] .telur-badan { animation: telur-goyang .8s linear infinite; }
+[data-babak=menetas] .telur-kulit.atas { animation: telur-buka .8s cubic-bezier(.15,.7,.4,1) forwards; }
+[data-babak=menetas] .telur-kulit.bawah { opacity: 0; }
+[data-babak=menetas] .telur-anak { opacity: 1; animation: telur-lompat 1s cubic-bezier(.2,.9,.3,1.1); }
+[data-babak=menetas] .telur-kilat { animation: telur-kilat .6s ease-out; }
+[data-babak=menetas] .telur-serpih i { animation: telur-serpih 1.5s cubic-bezier(.1,.7,.3,1); }
+[data-babak=menetas] #telurTajuk { animation: telur-hentak .5s .15s cubic-bezier(.2,1.5,.4,1) backwards; }
+@keyframes telur-masuk { from { opacity: 0; } }
+@keyframes telur-jatuh { from { opacity: 0; transform: translateY(-420px) rotate(50deg); } }
+@keyframes telur-goyang { 15% { transform: rotate(-7deg); } 30% { transform: rotate(8deg); } 45% { transform: rotate(-11deg); } 60% { transform: rotate(12deg) scale(1.03); } 75% { transform: rotate(-9deg) scale(1.05); } 90% { transform: rotate(5deg); } }
+@keyframes telur-buka { to { opacity: 0; transform: translate3d(130px, -230px, 200px) rotateX(160deg) rotateZ(140deg); } }
+@keyframes telur-lompat { 0% { transform: translateY(26px) scale(.8); } 42% { transform: translateY(-46px) scale(1.2) rotate(-6deg); } 72% { transform: translateY(4px) scale(.97) rotate(2deg); } 100% { transform: none; } }
+@keyframes telur-kilat { 30% { opacity: .9; } }
+@keyframes telur-serpih { 0% { opacity: 1; transform: scale(.3); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate3d(var(--x), calc(var(--y) + 50px), 0) rotate(var(--r)); } }
+@keyframes telur-hentak { from { opacity: 0; transform: perspective(700px) translateZ(300px) rotateX(-35deg); } }
+@media (prefers-reduced-motion: reduce) { .telur-skrin, .telur-skrin *, dialog.telur-skrin::backdrop { animation: none !important; } [data-babak=menetas] .telur-kulit.atas { display: none; } }
