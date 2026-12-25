@@ -358,9 +358,9 @@
     }
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link href="tema.css?v=15" rel="stylesheet">
-<link href="telur.css?v=15" rel="stylesheet">
-<script src="telur.js?v=15"></script>
+<link href="tema.css?v=16" rel="stylesheet">
+<link href="telur.css?v=16" rel="stylesheet">
+<script src="telur.js?v=16"></script>
 </head>
 <body>
 
@@ -1102,6 +1102,8 @@ function applyBulkStatus() {
         loadAllData();
       }
       var summary = res.count + ' rekod dikemas kini';
+      if (typeof res.emelDihantar === 'number') summary += ' · ' + res.emelDihantar + ' e-mel dihantar';
+      if (res.emelGagal > 0) showToast('⚠️ ' + res.emelGagal + ' e-mel tidak dapat dihantar (tiada e-mel sah atau kuota harian habis).', 'error');
       if (failures > 0) {
         telur.batal();
         showToast('⚠️ ' + summary + ', ' + failures + ' gagal. ' + ((res.errors || [])[0] || ''), 'error');
@@ -1244,7 +1246,8 @@ function saveStatus() {
       if(res.success){
         var r=allData.find(function(x){return x._id===id;}); if(r){r._status=status;r._notes=notes;}
         if (currentModalId === id) closeModal(); applyFilter(); renderDashboard();
-        return telur.menetas('Status disimpan!', status);
+        if (res.emel === false) showToast('⚠️ Status disimpan, tetapi e-mel kepada pembeli tidak dapat dihantar (tiada e-mel sah atau kuota harian habis).', 'error');
+        return telur.menetas('Status disimpan!', status + (res.emel === true ? ' · e-mel dihantar' : ''));
       }
       telur.batal(); showToast('❌ '+res.error,'error');
     })
