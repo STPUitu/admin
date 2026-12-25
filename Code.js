@@ -39,7 +39,9 @@ function issueToken_(email) {
 
 function validateAuth_(params) {
   const tok = params && params.token;
-  if (tok && /^[a-f0-9]{64}$/.test(tok) && CacheService.getScriptCache().get('tok_' + tok)) return null;
+  // Semak semula senarai admin pada SETIAP permintaan: admin yang dibuang hilang akses serta-merta.
+  const email = (tok && /^[a-f0-9]{64}$/.test(tok)) ? CacheService.getScriptCache().get('tok_' + tok) : null;
+  if (email && ADMIN_EMAILS.indexOf(email) >= 0) return null;
   return { success: false, code: 'AUTH', error: 'Sesi tamat. Sila log masuk semula.' };
 }
 
@@ -71,14 +73,15 @@ function doPost(e) {
     }
     return handleApiPost_(action, body);
   } catch (err) {
-    return jsonOut_({ success: false, error: err.message });
+    Logger.log('doPost: ' + err.message);
+    return jsonOut_({ success: false, error: 'Permintaan tidak sah.' });
   }
 }
 
 function handleApiPost_(action, body) {
   switch (action) {
     case 'logout':
-      CacheService.getScriptCache().remove('tok_' + body.token);
+      if (/^[a-f0-9]{64}$/.test(String(body.token || ''))) CacheService.getScriptCache().remove('tok_' + body.token);
       return jsonOut_({ success: true });
 
     case 'checkLogin':
@@ -421,7 +424,9 @@ function updateStatusCore_(id, status, notes, skipEmail, adminEmail) {
     var user = adminEmail || 'Admin';
 
     sheet.getRange(rowIndex, iStatus).setValue(status);
-    sheet.getRange(rowIndex, iNota).setValue(notes && notes.startsWith('=') ? "'" + notes : notes);
+    // Nota admin sentiasa teks biasa (elak formula injection: = + - @).
+    var notaSelamat = String(notes || '').slice(0, 500);
+    sheet.getRange(rowIndex, iNota).setValue(/^[=+\-@]/.test(notaSelamat) ? "'" + notaSelamat : notaSelamat);
     sheet.getRange(rowIndex, iUpdated).setValue(now);
     sheet.getRange(rowIndex, iUpdatedBy).setValue(user);
 
@@ -472,7 +477,8 @@ function updateStatusCore_(id, status, notes, skipEmail, adminEmail) {
 
     return JSON.stringify({ success: true });
   } catch(e) {
-    return JSON.stringify({ success: false, error: e.message });
+    Logger.log('updateStatusCore_: ' + e.message);
+    return JSON.stringify({ success: false, error: 'Kemaskini gagal. Sila cuba lagi.' });
   }
 }
 
@@ -511,7 +517,7 @@ function statusForDisplay_(status) {
 
 function updateStatusBatch_(ids, status, notes, adminEmail) {
   try {
-    if (!Array.isArray(ids) || !ids.length || STATUS_LIST.indexOf(statusForSheet_(status)) < 0) {
+    if (!Array.isArray(ids) || !ids.length || ids.length > 200 || STATUS_LIST.indexOf(statusForSheet_(status)) < 0) {
       return JSON.stringify({ success: false, error: 'Pilihan rekod atau status tidak sah.' });
     }
 
@@ -526,7 +532,8 @@ function updateStatusBatch_(ids, status, notes, adminEmail) {
 
     return JSON.stringify({ success: true, count: updatedIds.length, updatedIds: updatedIds, errors: errors });
   } catch(e) {
-    return JSON.stringify({ success: false, error: e.message });
+    Logger.log('updateStatusBatch_: ' + e.message);
+    return JSON.stringify({ success: false, error: 'Kemaskini gagal. Sila cuba lagi.' });
   }
 }
 
@@ -604,6 +611,11 @@ function googleLogin_(credential) {
   const GAGAL = JSON.stringify({ success: false, error: 'Akaun Google ini tidak dibenarkan.' });
   try {
     const tok = String(credential || '');
+    // Had cubaan log masuk keseluruhan: 60 setiap 10 minit (elak penyalahgunaan kuota UrlFetch).
+    const cache = CacheService.getScriptCache();
+    const n = Number(cache.get('rl_login') || 0);
+    if (n >= 60) return JSON.stringify({ success: false, error: 'Terlalu banyak cubaan. Cuba lagi sebentar.' });
+    cache.put('rl_login', String(n + 1), 600);
     let ok = false, email = '';
     if (tok.length <= 4000 && tok.split('.').length === 3) {
       const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(tok), { muteHttpExceptions: true });
