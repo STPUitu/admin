@@ -190,7 +190,8 @@ function escapeHtmlSrv_(str) {
 // ------------------------------------------------------------------
 function sendStatusEmail_(buyerEmail, buyerName, productLabel, status, notes) {
   try {
-    if (!buyerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail)) return;
+    if (!buyerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail)) return false;
+    if (MailApp.getRemainingDailyQuota() < 1) { Logger.log('[sendStatusEmail] kuota e-mel harian habis'); return false; }
 
     var statusMap = {
       'Baru'            : { bm: '🆕 Baru',            en: 'New' },
@@ -247,8 +248,10 @@ function sendStatusEmail_(buyerEmail, buyerName, productLabel, status, notes) {
       subject : '[ITU] Status Tempahan: ' + statusInfo.bm + ' — ' + productLabel,
       htmlBody: htmlBody
     });
+    return true;
   } catch(e) {
     Logger.log('[sendStatusEmail ERROR] ' + e.message);
+    return false;
   }
 }
 
@@ -447,7 +450,9 @@ function updateStatusCore_(id, status, notes, skipEmail, adminEmail) {
         .setFontWeight('bold');
     }
 
+    var emel = null; // null = tidak dicuba, true = dihantar, false = gagal/tiada e-mel
     if (skipEmail !== true) {
+      emel = false;
       try {
         var refreshedData  = sheet.getDataRange().getValues();
         var refreshHeaders = refreshedData[0].map(function(h) { return String(h).trim(); });
@@ -468,14 +473,14 @@ function updateStatusCore_(id, status, notes, skipEmail, adminEmail) {
         }
 
         if (buyerEmail) {
-          sendStatusEmail_(buyerEmail, buyerName, productLabel, status, notes);
+          emel = sendStatusEmail_(buyerEmail, buyerName, productLabel, status, notes) === true;
         }
       } catch(emailErr) {
         Logger.log('[updateStatus email ERROR] ' + emailErr.message);
       }
     }
 
-    return JSON.stringify({ success: true });
+    return JSON.stringify({ success: true, emel: emel });
   } catch(e) {
     Logger.log('updateStatusCore_: ' + e.message);
     return JSON.stringify({ success: false, error: 'Kemaskini gagal. Sila cuba lagi.' });
@@ -523,14 +528,19 @@ function updateStatusBatch_(ids, status, notes, adminEmail) {
 
     var updatedIds = [];
     var errors = [];
+    var emelDihantar = 0, emelGagal = 0;
 
     [...new Set(ids)].forEach(function(id) {
-      var res = JSON.parse(updateStatus_(id, status, notes, true, adminEmail));
-      if (res.success) updatedIds.push(id);
+      // Setiap pembeli menerima e-mel status, sama seperti kemaskini satu-satu.
+      var res = JSON.parse(updateStatus_(id, status, notes, false, adminEmail));
+      if (res.success) {
+        updatedIds.push(id);
+        if (res.emel === true) emelDihantar++; else emelGagal++;
+      }
       else errors.push(res.error);
     });
 
-    return JSON.stringify({ success: true, count: updatedIds.length, updatedIds: updatedIds, errors: errors });
+    return JSON.stringify({ success: true, count: updatedIds.length, updatedIds: updatedIds, errors: errors, emelDihantar: emelDihantar, emelGagal: emelGagal });
   } catch(e) {
     Logger.log('updateStatusBatch_: ' + e.message);
     return JSON.stringify({ success: false, error: 'Kemaskini gagal. Sila cuba lagi.' });
