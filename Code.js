@@ -238,6 +238,9 @@ function sendStatusEmail_(buyerEmail, buyerName, productLabel, status, notes) {
       +   ' <span style="font-size:13px;color:#6b7280;font-weight:normal;">(' + safeStatusEn + ')</span></td></tr>'
       + '</table>'
       + '<table width="100%" cellpadding="0" cellspacing="0">' + notesRow + '</table>'
+      + (status === 'Selesai'
+          ? '<p style="margin:20px 0 0;padding:14px 16px;background:#fff8e1;border-radius:6px;font-size:14px;color:#374151;">⭐ <strong>Kongsi maklum balas anda!</strong> Log masuk di <a href="https://stpuitu.github.io/tempah/" style="color:#135c2d;">stpuitu.github.io/tempah</a> &rarr; Semakan Status &rarr; Tempahan Saya, kemudian tekan <em>Beri Maklum Balas</em>.<br><span style="font-size:12px;color:#6b7280;">Share your feedback in Tempahan Saya.</span></p>'
+          : '')
       + '<p style="margin:20px 0 0;font-size:12px;color:#9ca3af;">Emel ini dijana secara automatik. Sila hubungi kami jika ada sebarang pertanyaan.<br>'
       + 'This is an automated email. Please contact us if you have any questions.</p>'
       + '</td></tr>'
