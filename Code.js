@@ -107,6 +107,9 @@ function handleApiPost_(action, body) {
     case 'updateStatusBatch':
       return jsonOut_(JSON.parse(updateStatusBatch_(body.ids, body.status, body.notes, tokenEmail_(body.token))));
 
+    case 'rekodTempahan':
+      return jsonOut_(rekodTempahanAdmin_(body.data, tokenEmail_(body.token)));
+
     default:
       return jsonOut_({ success: false, error: 'Action tidak dikenali: ' + action });
   }
@@ -650,4 +653,53 @@ function googleLogin_(credential) {
 function sediaGoogleLoginSekali() {
   UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=x', { muteHttpExceptions: true });
   Logger.log('SEDIA');
+}
+
+
+// ------------------------------------------------------------------
+// REKOD TEMPAHAN BAGI PIHAK PEMBELI (walk-in / WhatsApp / telefon)
+// Admin GAS sahkan sesi, kemudian hantar permintaan bertandatangan HMAC ke GAS Tempahan.
+// GAS Tempahan guna fungsi simpan + slip yang sama dengan tempahan online.
+// Kunci rahsia: Script Properties TEMPAHAN_HMAC (sama nilai dengan ADMIN_HMAC di GAS Tempahan).
+// ------------------------------------------------------------------
+const TEMPAHAN_EXEC_URL = 'https://script.google.com/macros/s/AKfycbwM6Pt7SJR-_Y_m5vJtgZ_kgqoke5lCh5T4oByrE1lm8fR97pwH4EuRYoejEANd4VNF3g/exec';
+const HAD_REKOD_SESI = 30; // rekod bagi satu admin dalam 10 minit
+
+function rekodTempahanAdmin_(data, adminEmail) {
+  try {
+    if (!data || typeof data !== 'object') return { success: false, error: 'Data borang tidak lengkap.' };
+    const cache = CacheService.getScriptCache();
+    const kunciHad = 'rl_rekod_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(adminEmail)));
+    const n = Number(cache.get(kunciHad) || 0);
+    if (n >= HAD_REKOD_SESI) return { success: false, error: 'Had rekod dicapai. Cuba lagi selepas 10 minit.' };
+    cache.put(kunciHad, String(n + 1), 600);
+
+    const kunci = PropertiesService.getScriptProperties().getProperty('TEMPAHAN_HMAC');
+    if (!kunci) return { success: false, error: 'Fungsi rekod tempahan belum disediakan.' };
+    const muatan = JSON.stringify({
+      admin: String(adminEmail || '').toLowerCase(),
+      sumber: String(data.sumber || '').slice(0, 20),
+      nama: String(data.nama || '').slice(0, 120),
+      ic: String(data.ic || '').slice(0, 20),
+      tel: String(data.tel || '').slice(0, 20),
+      alamat: String(data.alamat || '').slice(0, 320),
+      emel: String(data.emel || '').slice(0, 120),
+      produk: String(data.produk || '').slice(0, 40),
+      jumlah: Number(data.jumlah),
+      reqId: String(data.reqId || '').slice(0, 36)
+    });
+    const ts = Date.now();
+    const sig = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(ts + '.' + muatan, kunci));
+    const res = UrlFetchApp.fetch(TEMPAHAN_EXEC_URL, {
+      method: 'post', contentType: 'text/plain;charset=utf-8', muteHttpExceptions: true, followRedirects: true,
+      payload: JSON.stringify({ action: 'tempahAdmin', ts: ts, sig: sig, data: muatan })
+    });
+    let r;
+    try { r = JSON.parse(res.getContentText()); } catch (e) { Logger.log('rekodTempahan respons: ' + res.getResponseCode()); return { success: false, error: 'Sistem tempahan tidak memberi respons. Cuba lagi.' }; }
+    if (!r || !r.ok) return { success: false, error: (r && r.mesej) || 'Tempahan tidak dapat direkod.' };
+    return { success: true, noTempahan: r.noTempahan, produk: r.produk, jumlah: r.jumlah, unit: r.unit, telegram: r.telegram, emel: !!r.emel, slipUrl: r.slipUrl || '', ulang: !!r.ulang };
+  } catch (err) {
+    Logger.log('rekodTempahanAdmin_: ' + err);
+    return { success: false, error: 'Ralat sistem. Sila cuba lagi.' };
+  }
 }
