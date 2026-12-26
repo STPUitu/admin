@@ -1,10 +1,11 @@
 const CACHE_PREFIX = 'stpu-admin-cache-';
-const CACHE_NAME = CACHE_PREFIX + 'v18';
+const CACHE_NAME = CACHE_PREFIX + 'v19';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './tema.css',
   './telur.js',
+  './admin.js',
   './telur.css',
   './manifest.json',
   './icon-192.png',
