@@ -180,9 +180,14 @@ Apabila `status === 'Selesai'`, e-mel mengandungi kotak peringatan maklum balas 
 ### CSP (`index.html`)
 
 ```
-default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://accounts.google.com/gsi/ https://cdn.jsdelivr.net/npm/chart.js@4.4.0/;
+default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client https://accounts.google.com/gsi/ https://cdn.jsdelivr.net/npm/chart.js@4.4.0/;
 style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' data: https://fonts.gstatic.com;
 img-src 'self' data: blob:; connect-src 'self' <URL /exec Admin> https://script.googleusercontent.com https://accounts.google.com/gsi/;
 frame-src https://accounts.google.com/gsi/; object-src 'none'; base-uri 'self'; form-action 'none'; manifest-src 'self'; worker-src 'self'
 ```
 Diuji 26 Dis 2026: log masuk, dashboard, senarai, modal, graf, maklum balas, eksport, rekod tempahan, log keluar — 0 sekatan.
+
+### Kemas kini 26 Dis 2026 (petang) — GAS v43 & PWA v19
+
+- `sendStatusEmail_`: nota automatik rekod admin (`Direkod oleh admin <emel> · Sumber: <sumber>[ · Tiada e-mel pembeli]`) dibuang dengan regex sebelum nota dimasukkan ke e-mel pembeli. Nota yang ditaip admin sendiri masih dihantar. Sheet tidak berubah.
+- CSP fasa 2: skrip sebaris `index.html` dipindah ke `admin.js` (dimuat `admin.js?v=19`). Semua `onclick`/`oninput`/`onchange` (termasuk HTML yang dijana JS) diganti dengan `data-klik`/`data-input`/`data-ubah` + `data-s`/`data-n`/`data-this`/`data-checked`. Satu penghantar acara (IIFE di hujung `admin.js`) mendengar `click`, `input`, `change` pada `document` dan hanya memanggil fungsi dalam senarai `DIBENARKAN` (30 fungsi). `sw.js` cache `stpu-admin-cache-v19` dan menambah `./admin.js`.
