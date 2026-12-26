@@ -109,3 +109,15 @@ git push origin main
 - Kedua-dua fail berbeza sepenuhnya — jangan campur
 - Selepas push ke GitHub, tunggu ~2 minit sebelum test di browser (GitHub Pages ada delay)
 - Jika Service Worker cache lama masih aktif di browser, buka DevTools → Application → Storage → "Clear site data" untuk force refresh
+
+## Sejarah deployment (Disember 2026)
+
+| GAS Admin | Tarikh | Perubahan | PWA |
+|---|---|---|---|
+| v39 | 25 Dis | hardening (semakan admin setiap permintaan, nota selamat, had) | — |
+| v40 | 25 Dis | e-mel status batch | v16 |
+| — | 26 Dis | CSP | v17 |
+| v41 | 26 Dis | `rekodTempahan` | v18 |
+| v42 | 26 Dis | peringatan maklum balas dalam e-mel Selesai | — |
+
+Setiap deployment mesti ada **Description** yang jelas. Selepas mengubah `index.html`, naikkan `?v=` aset dan `CACHE_NAME` dalam `sw.js`. Kunci `TEMPAHAN_HMAC` mesti sama dengan `ADMIN_HMAC` di projek Tempahan Produk Unggas.
