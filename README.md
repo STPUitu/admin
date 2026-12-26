@@ -212,3 +212,35 @@ Contact Assist adalah **frontend-only**. Ia tidak auto-send apa-apa, tidak menul
 ## Animasi telur (24 Disember 2026)
 
 `telur.js` dan `telur.css` memaparkan telur di tengah skrin semasa menyimpan: ia bergoyang sehingga server menjawab, kemudian menetas. Fail yang sama digunakan oleh `tempah`, `daftar` dan `admin`; ubah ketiga-tiganya bersama. Tetapan **Kurangkan Gerakan** dihormati.
+
+---
+
+## 🆕 Kemas kini 25–26 Disember 2026
+
+| Perkara | Versi |
+|---|---|
+| Senarai admin disemak pada **setiap** permintaan; ralat umum; nota admin maks 500 aksara & selamat formula; had batch 200; had log masuk 60/10 minit | GAS v39 |
+| E-mel status kepada pembeli untuk kemas kini tunggal **dan** batch (semak kuota) | GAS v40, PWA v16 |
+| **CSP** pada `index.html` — skrip luar disekat kecuali Google Sign-In & Chart.js; `connect-src` hanya `/exec` Admin | PWA v17 |
+| Menu **➕ Rekod Tempahan** — admin rekod tempahan bagi pihak pembeli (walk-in / WhatsApp / telefon) | GAS v41, PWA v18 |
+| E-mel status **Selesai** mengandungi peringatan "⭐ Kongsi maklum balas" dengan pautan ke Tempahan Saya | GAS v42 |
+
+### Rekod Tempahan (bagi pihak pembeli)
+
+- Medan: sumber, nama, IC, telefon, alamat, produk, kuantiti (**minimum sama** seperti online), e-mel pembeli (**pilihan**).
+- Aliran: PWA → GAS Admin (`rekodTempahan`, sesi admin disahkan) → GAS Tempahan (`tempahAdmin`, tandatangan HMAC). Baris ditulis ke sheet produk yang sama (lajur A–H, `NO TEMPAHAN` formula, status `Baru`), nota `Direkod oleh admin … · Sumber: …`.
+- Slip PDF sentiasa dijana. Jika e-mel diisi: slip dihantar ke pembeli, tempahan muncul dalam Tempahan Saya, dan e-mel status dihantar pada setiap perubahan.
+- Selepas rekod: butang **Buka Slip PDF**, **WhatsApp Pembeli**, **Salin Mesej**.
+- Had 30 rekod / 10 minit / admin. Klik berganda tidak merekod dua kali (`reqId`).
+
+### CSP
+
+Satu tag `<meta http-equiv="Content-Security-Policy">` dalam `index.html`. Skrip sebaris (`onclick`) masih dibenarkan kerana 49 pengendali sebaris; fasa 2 (pilihan) ialah memindahkan semuanya ke `addEventListener` dan membuang `'unsafe-inline'` daripada `script-src`. **Jika menambah sumber luar baharu (CDN, API), kemas kini CSP dahulu** atau ia akan disekat.
+
+### Script Properties
+
+`TEMPAHAN_HMAC` — kunci HMAC (sama nilai dengan `ADMIN_HMAC` di GAS Tempahan). Tidak disimpan dalam repo.
+
+### Rollback
+
+GAS: Manage deployments → pilih v41/v40/v39. PWA: revert commit dan naikkan `CACHE_NAME` dalam `sw.js`. CSP: buang satu baris `<meta http-equiv="Content-Security-Policy">`.
