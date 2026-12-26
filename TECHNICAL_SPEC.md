@@ -162,3 +162,27 @@ Mesej dijana dalam Bahasa Malaysia berdasarkan status semasa yang dipilih dalam 
 Feature ini frontend-only dalam `index.html`. Ia tidak memerlukan perubahan GAS, tidak menulis ke Google Sheets, dan tidak auto-send WhatsApp/email.
 
 ---
+
+## Kemas kini 26 Disember 2026
+
+### Tindakan API baharu
+
+| `action` | Badan | Respons |
+|---|---|---|
+| `rekodTempahan` | `{ token, data:{ sumber, nama, ic, tel, alamat, emel?, produk, jumlah, reqId } }` | `{ success, noTempahan, produk, jumlah, unit, telegram, emel, slipUrl, ulang }` atau `{ success:false, error }` |
+
+`rekodTempahanAdmin_()` menghadkan 30 rekod/10 minit/admin, kemudian `UrlFetchApp` ke `/exec` GAS Tempahan dengan `{ action:'tempahAdmin', ts, sig, data }` — `sig = base64url(HMAC-SHA256(ts + '.' + data, TEMPAHAN_HMAC))`. Pengesahan medan sebenar dibuat di GAS Tempahan.
+
+### `sendStatusEmail_`
+
+Apabila `status === 'Selesai'`, e-mel mengandungi kotak peringatan maklum balas dengan pautan `https://stpuitu.github.io/tempah/`.
+
+### CSP (`index.html`)
+
+```
+default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://accounts.google.com/gsi/ https://cdn.jsdelivr.net/npm/chart.js@4.4.0/;
+style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' data: https://fonts.gstatic.com;
+img-src 'self' data: blob:; connect-src 'self' <URL /exec Admin> https://script.googleusercontent.com https://accounts.google.com/gsi/;
+frame-src https://accounts.google.com/gsi/; object-src 'none'; base-uri 'self'; form-action 'none'; manifest-src 'self'; worker-src 'self'
+```
+Diuji 26 Dis 2026: log masuk, dashboard, senarai, modal, graf, maklum balas, eksport, rekod tempahan, log keluar — 0 sekatan.
