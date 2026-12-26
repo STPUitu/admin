@@ -224,6 +224,8 @@ Contact Assist adalah **frontend-only**. Ia tidak auto-send apa-apa, tidak menul
 | **CSP** pada `index.html` — skrip luar disekat kecuali Google Sign-In & Chart.js; `connect-src` hanya `/exec` Admin | PWA v17 |
 | Menu **➕ Rekod Tempahan** — admin rekod tempahan bagi pihak pembeli (walk-in / WhatsApp / telefon) | GAS v41, PWA v18 |
 | E-mel status **Selesai** mengandungi peringatan "⭐ Kongsi maklum balas" dengan pautan ke Tempahan Saya | GAS v42 |
+| Nota automatik `Direkod oleh admin … · Sumber: …` **tidak** lagi dipaparkan dalam e-mel status kepada pembeli (kekal dalam sheet untuk rujukan dalaman) | GAS v43 |
+| **CSP fasa 2** — semua skrip dipindah ke `admin.js`; `'unsafe-inline'` dibuang daripada `script-src` | PWA v19 |
 
 ### Rekod Tempahan (bagi pihak pembeli)
 
@@ -235,7 +237,19 @@ Contact Assist adalah **frontend-only**. Ia tidak auto-send apa-apa, tidak menul
 
 ### CSP
 
-Satu tag `<meta http-equiv="Content-Security-Policy">` dalam `index.html`. Skrip sebaris (`onclick`) masih dibenarkan kerana 49 pengendali sebaris; fasa 2 (pilihan) ialah memindahkan semuanya ke `addEventListener` dan membuang `'unsafe-inline'` daripada `script-src`. **Jika menambah sumber luar baharu (CDN, API), kemas kini CSP dahulu** atau ia akan disekat.
+Satu tag `<meta http-equiv="Content-Security-Policy">` dalam `index.html`. Sejak PWA v19 (fasa 2) **tiada skrip sebaris**: semua kod dalam `admin.js`, dan `script-src` tidak lagi membenarkan `'unsafe-inline'`.
+
+**Peraturan untuk butang baharu:** jangan guna `onclick="…"` (akan disekat). Guna atribut data:
+
+| Atribut | Maksud |
+|---|---|
+| `data-klik="namaFungsi"` / `data-input="…"` / `data-ubah="…"` | fungsi dipanggil pada click / input / change |
+| `data-s="teks"` | hantar argumen teks |
+| `data-n="5"` | hantar argumen nombor |
+| `data-this="1"` | hantar elemen itu sendiri |
+| `data-checked="1"` | hantar `el.checked` (kotak semak) |
+
+Nama fungsi mesti ditambah ke senarai `DIBENARKAN` di hujung `admin.js`, jika tidak klik diabaikan. **Jika menambah sumber luar baharu (CDN, API), kemas kini CSP dahulu** atau ia akan disekat.
 
 ### Script Properties
 
