@@ -204,6 +204,18 @@
   .form-group select, .form-group textarea { width: 100%; padding: 8px 10px; border-radius: 7px; border: 1.5px solid #d1d5db; font-size: 13px; font-family: inherit; outline: none; transition: border .15s; }
   .form-group select:focus, .form-group textarea:focus { border-color: var(--green); }
   .form-group textarea { min-height: 80px; resize: vertical; }
+  .form-group input { width: 100%; padding: 8px 10px; border-radius: 7px; border: 1.5px solid #d1d5db; font-size: 14px; font-family: inherit; outline: none; }
+  .form-group input:focus { border-color: var(--green); }
+  .rk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  @media (max-width: 640px) { .rk-grid { grid-template-columns: 1fr; } }
+  .rk-sumber { display: flex; gap: 8px; flex-wrap: wrap; }
+  .rk-sumber label { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1.5px solid #d1d5db; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--dark,#1f2937); cursor: pointer; margin: 0; }
+  .rk-sumber input { width: auto; }
+  .rk-hint { font-size: 11px; color: var(--gray); margin-top: 4px; }
+  .rk-hasil { margin-top: 16px; padding: 16px; border-radius: 12px; background: #ecfdf3; border: 1.5px solid #86efac; }
+  .rk-hasil.ralat { background: #fef2f2; border-color: #fca5a5; }
+  .rk-hasil .no { font-size: 22px; font-weight: 800; color: #14532d; }
+  .rk-tindakan { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 
   /* ── CHARTS ── */
   .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
@@ -359,9 +371,9 @@
     }
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link href="tema.css?v=17" rel="stylesheet">
-<link href="telur.css?v=17" rel="stylesheet">
-<script src="telur.js?v=17"></script>
+<link href="tema.css?v=18" rel="stylesheet">
+<link href="telur.css?v=18" rel="stylesheet">
+<script src="telur.js?v=18"></script>
 </head>
 <body>
 
@@ -424,6 +436,7 @@
     <div class="nav-item" onclick="showPage('stats')"     id="nav-stats">    <span class="icon">📈</span> Statistik & Graf</div>
     <div class="nav-item" onclick="showPage('feedback')"  id="nav-feedback"> <span class="icon">⭐</span> Maklumbalas Pembeli</div>
     <div class="nav-item" onclick="showPage('export')"    id="nav-export">   <span class="icon">📤</span> Eksport Data</div>
+    <div class="nav-item" onclick="showPage('rekod')"     id="nav-rekod">    <span class="icon">➕</span> Rekod Tempahan</div>
   </div>
   <div class="sidebar-footer">
     <button class="logout-btn" onclick="doLogout()">🚪 Log Keluar</button>
@@ -606,6 +619,47 @@
         <div class="form-group"><label>Tahun</label><select id="expYear"><option value="all">Semua Tahun</option></select></div>
         <button class="btn btn-primary" onclick="doExport()" style="width:100%;justify-content:center;">⬇️ Muat Turun CSV</button>
         <p style="font-size:11px;color:var(--gray);margin-top:10px;text-align:center;">Semua kolum asal form + kolum status akan disertakan dalam CSV.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-rekod">
+    <div class="card" style="max-width:720px;">
+      <div class="card-header"><span class="card-title">➕ Rekod Tempahan Bagi Pihak Pembeli</span></div>
+      <div class="card-body">
+        <p class="rk-hint" style="margin:0 0 14px;font-size:12px;">Untuk pembeli yang tidak biasa guna sistem (walk-in, WhatsApp atau telefon). Tempahan masuk ke sheet yang sama dan mengikut minimum yang sama. Slip PDF dijana secara automatik.</p>
+        <form id="rkForm" autocomplete="off" novalidate>
+          <div class="form-group"><label>Sumber tempahan *</label>
+            <div class="rk-sumber">
+              <label><input type="radio" name="rkSumber" value="Walk-in"> 🚶 Walk-in</label>
+              <label><input type="radio" name="rkSumber" value="WhatsApp"> 💬 WhatsApp</label>
+              <label><input type="radio" name="rkSumber" value="Telefon"> 📞 Telefon</label>
+            </div>
+          </div>
+          <div class="form-group"><label for="rkNama">Nama penuh pembeli *</label><input id="rkNama" maxlength="100"></div>
+          <div class="rk-grid">
+            <div class="form-group"><label for="rkIc">No. Kad Pengenalan *</label><input id="rkIc" maxlength="14" inputmode="numeric" placeholder="000000-00-0000"></div>
+            <div class="form-group"><label for="rkTel">No. telefon *</label><input id="rkTel" maxlength="15" inputmode="tel" placeholder="01XXXXXXXX"></div>
+          </div>
+          <div class="form-group"><label for="rkAlamat">Alamat *</label><textarea id="rkAlamat" maxlength="300" style="min-height:60px"></textarea></div>
+          <div class="rk-grid">
+            <div class="form-group"><label for="rkProduk">Produk *</label>
+              <select id="rkProduk">
+                <option value="">— Pilih produk —</option>
+                <option value="anak-ayam-kampung" data-min="50" data-unit="ekor">Anak Ayam Kampung (min 50 ekor)</option>
+                <option value="telur-ayam-kampung" data-min="200" data-unit="biji">Telur Bernas Ayam Kampung (min 200 biji)</option>
+                <option value="anak-puyuh-pedaging" data-min="100" data-unit="ekor">Anak Puyuh Pedaging (IKTA) (min 100 ekor)</option>
+                <option value="telur-puyuh-pedaging" data-min="1000" data-unit="biji">Telur Bernas Puyuh Pedaging (IKTA) (min 1,000 biji)</option>
+                <option value="anak-puyuh-penelur" data-min="100" data-unit="ekor">Anak Puyuh Penelur (min 100 ekor)</option>
+                <option value="telur-puyuh-penelur" data-min="1000" data-unit="biji">Telur Bernas Puyuh Penelur (min 1,000 biji)</option>
+              </select></div>
+            <div class="form-group"><label for="rkJumlah">Kuantiti *</label><input id="rkJumlah" type="number" min="1" step="1" inputmode="numeric"><div class="rk-hint" id="rkMinHint"></div></div>
+          </div>
+          <div class="form-group"><label for="rkEmel">E-mel pembeli (pilihan)</label><input id="rkEmel" type="email" maxlength="100" placeholder="contoh@gmail.com">
+            <div class="rk-hint">Jika diisi: pembeli terima slip melalui e-mel, boleh semak di "Tempahan Saya" dan dapat e-mel setiap kali status berubah.</div></div>
+          <button type="submit" class="btn btn-primary" id="rkHantar" style="width:100%;justify-content:center;padding:11px;">💾 Rekod Tempahan</button>
+        </form>
+        <div id="rkHasil" aria-live="polite"></div>
       </div>
     </div>
   </div>
@@ -1568,7 +1622,7 @@ function closeSidebar() {
 // ══════════════════════════════════════════════
 //  PAGE NAVIGATION
 // ══════════════════════════════════════════════
-var pageTitles={dashboard:'📊 Dashboard Utama',orders:'📋 Senarai Tempahan',stats:'📈 Statistik & Graf',feedback:'⭐ Maklumbalas Pembeli',export:'📤 Eksport Data'};
+var pageTitles={dashboard:'📊 Dashboard Utama',orders:'📋 Senarai Tempahan',stats:'📈 Statistik & Graf',feedback:'⭐ Maklumbalas Pembeli',export:'📤 Eksport Data',rekod:'➕ Rekod Tempahan'};
 var fbLoaded=false;
 
 function showPage(name) {
@@ -1618,6 +1672,89 @@ function showToast(message, type) {
     if (toast.hidePopover && toast.matches(':popover-open')) toast.hidePopover();
   }, 3500);
 }
+
+// ══════════════════════════════════════════════
+//  REKOD TEMPAHAN BAGI PIHAK PEMBELI
+// ══════════════════════════════════════════════
+(function() {
+  var form = document.getElementById('rkForm');
+  if (!form) return;
+  var $r = function(id) { return document.getElementById(id); };
+  var reqId = null, sibuk = false;
+  function uuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    var b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+    var h = Array.prototype.map.call(b, function(x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
+  }
+  function kosongkanReq() { reqId = null; }
+  form.addEventListener('input', kosongkanReq);
+  form.addEventListener('change', kosongkanReq);
+  $r('rkIc').addEventListener('input', function() {
+    var v = this.value.replace(/\D/g, '').slice(0, 12);
+    if (v.length > 8) v = v.slice(0,6)+'-'+v.slice(6,8)+'-'+v.slice(8); else if (v.length > 6) v = v.slice(0,6)+'-'+v.slice(6);
+    this.value = v;
+  });
+  $r('rkProduk').addEventListener('change', function() {
+    var o = this.options[this.selectedIndex];
+    $r('rkMinHint').textContent = o && o.dataset.min ? 'Minimum ' + Number(o.dataset.min).toLocaleString('en-US') + ' ' + o.dataset.unit : '';
+    if (o && o.dataset.min) $r('rkJumlah').min = o.dataset.min;
+  });
+  function papar(html, ralat) { $r('rkHasil').innerHTML = '<div class="rk-hasil' + (ralat ? ' ralat' : '') + '">' + html + '</div>'; }
+  function semak() {
+    var s = form.querySelector('input[name="rkSumber"]:checked');
+    var d = {
+      sumber: s ? s.value : '', nama: $r('rkNama').value.replace(/\s+/g, ' ').trim(),
+      ic: $r('rkIc').value.replace(/\D/g, ''), tel: $r('rkTel').value.replace(/\D/g, ''),
+      alamat: $r('rkAlamat').value.replace(/\s+/g, ' ').trim(), emel: $r('rkEmel').value.trim().toLowerCase(),
+      produk: $r('rkProduk').value, jumlah: Number($r('rkJumlah').value)
+    };
+    var o = $r('rkProduk').options[$r('rkProduk').selectedIndex];
+    if (!d.sumber) return [null, 'Sila pilih sumber tempahan.'];
+    if (d.nama.length < 3) return [null, 'Sila isi nama penuh pembeli.'];
+    if (d.ic.length !== 12) return [null, 'No. IC mesti 12 digit.'];
+    if (!/^(60|0)\d{8,11}$/.test(d.tel)) return [null, 'No. telefon tidak sah.'];
+    if (d.alamat.length < 5) return [null, 'Sila isi alamat pembeli.'];
+    if (!d.produk) return [null, 'Sila pilih produk.'];
+    if (!Number.isInteger(d.jumlah) || d.jumlah < Number(o.dataset.min)) return [null, 'Kuantiti minimum ialah ' + Number(o.dataset.min).toLocaleString('en-US') + ' ' + o.dataset.unit + '.'];
+    if (d.emel && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(d.emel)) return [null, 'Format e-mel pembeli tidak sah.'];
+    return [d, null];
+  }
+  form.addEventListener('submit', function(ev) {
+    ev.preventDefault();
+    if (sibuk) return;
+    var r = semak();
+    if (r[1]) { papar('❌ ' + escHtml(r[1]), true); return; }
+    var d = r[0];
+    if (!reqId) reqId = uuid();
+    d.reqId = reqId;
+    sibuk = true;
+    var btn = $r('rkHantar'); btn.disabled = true; btn.textContent = '⏳ Merekod & menjana slip…';
+    gasCall({ action: 'rekodTempahan', data: d }).then(function(res) {
+      if (!res || !res.success) { papar('❌ ' + escHtml((res && res.error) || 'Tempahan tidak dapat direkod.'), true); return; }
+      var wa = normaliseMalaysiaPhone(d.tel);
+      var mesej = 'Salam sejahtera ' + d.nama + ',\n\nTempahan anda di Institut Teknologi Unggas (ITU) telah direkodkan.\n'
+        + 'No. tempahan: ITU/' + res.noTempahan + '\nProduk: ' + res.produk + '\nKuantiti: ' + res.jumlah + ' ' + res.unit + '\n\n'
+        + 'Sertai group Telegram tempahan untuk makluman: ' + res.telegram + '\n\nTiada bayaran diperlukan sekarang. Bayaran dibuat semasa mengambil tempahan di ITU.\n\nTerima kasih.';
+      var html = '✅ Tempahan direkod' + (res.ulang ? ' (rekod sama, tidak berganda)' : '') + '<div class="no">ITU/' + escHtml(res.noTempahan) + '</div>'
+        + '<div>' + escHtml(res.produk) + ' · ' + escHtml(String(res.jumlah)) + ' ' + escHtml(res.unit) + '</div>'
+        + '<div class="rk-hint" style="font-size:12px;margin-top:6px;">' + (res.emel ? '📧 Slip telah dihantar ke e-mel pembeli.' : (d.emel ? '⚠️ Slip siap tetapi e-mel belum dihantar (sistem akan cuba semula).' : 'ℹ️ Tiada e-mel pembeli. Hantar maklumat melalui WhatsApp.')) + '</div>'
+        + '<div class="rk-tindakan">'
+        + (res.slipUrl ? '<a class="btn btn-outline" target="_blank" rel="noopener" href="' + escHtml(res.slipUrl) + '">📄 Buka Slip PDF</a>' : '')
+        + (wa ? '<a class="btn btn-primary" target="_blank" rel="noopener" href="https://wa.me/' + wa + '?text=' + encodeURIComponent(mesej) + '">💬 WhatsApp Pembeli</a>' : '')
+        + '<button type="button" class="btn btn-outline" id="rkSalin">📋 Salin Mesej</button>'
+        + '<button type="button" class="btn btn-outline" id="rkBaru">➕ Rekod Lain</button></div>';
+      papar(html, false);
+      $r('rkSalin').addEventListener('click', function() { navigator.clipboard.writeText(mesej).then(function() { showToast('✅ Mesej disalin.', 'success'); }); });
+      $r('rkBaru').addEventListener('click', function() { form.reset(); $r('rkMinHint').textContent = ''; $r('rkHasil').innerHTML = ''; reqId = null; $r('rkNama').focus(); });
+      try { loadAllData(); } catch (e) {}
+    }).catch(function(err) {
+      papar('❌ ' + escHtml(err.message) + '. Jika tidak pasti sama ada tempahan masuk, tekan Rekod sekali lagi — sistem tidak akan merekod dua kali.', true);
+    }).finally(function() {
+      sibuk = false; btn.disabled = false; btn.textContent = '💾 Rekod Tempahan';
+    });
+  });
+})();
 </script>
 </body>
 </html>
