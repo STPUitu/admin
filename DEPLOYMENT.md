@@ -119,5 +119,9 @@ git push origin main
 | — | 26 Dis | CSP | v17 |
 | v41 | 26 Dis | `rekodTempahan` | v18 |
 | v42 | 26 Dis | peringatan maklum balas dalam e-mel Selesai | — |
+| v43 | 26 Dis | nota auto rekod admin tidak dihantar dalam e-mel pembeli | — |
+| — | 26 Dis | CSP fasa 2: `admin.js`, tiada `'unsafe-inline'` | v19 |
 
 Setiap deployment mesti ada **Description** yang jelas. Selepas mengubah `index.html`, naikkan `?v=` aset dan `CACHE_NAME` dalam `sw.js`. Kunci `TEMPAHAN_HMAC` mesti sama dengan `ADMIN_HMAC` di projek Tempahan Produk Unggas.
+
+**Rollback:** GAS → Manage deployments → Edit → pilih v42. PWA v19 → revert 3 commit CSP fasa 2 (`admin.js`, `index.html`, `sw.js`) untuk kembali ke v18. Aset yang perlu dinaikkan `?v=` kini termasuk `admin.js`.
