@@ -211,7 +211,9 @@ function sendStatusEmail_(buyerEmail, buyerName, productLabel, status, notes) {
     var safeProduct  = escapeHtmlSrv_(productLabel);
     var safeStatus   = escapeHtmlSrv_(statusInfo.bm);
     var safeStatusEn = escapeHtmlSrv_(statusInfo.en);
-    var safeNotes    = notes ? escapeHtmlSrv_(notes) : '';
+    // Nota automatik rekod admin ("Direkod oleh admin … · Sumber: …") untuk kegunaan dalaman sahaja; tidak dihantar kepada pembeli.
+    var notaPembeli  = String(notes || '').replace(/Direkod oleh admin \S+ · Sumber: [A-Za-z-]+( · Tiada e-mel pembeli)?/g, '').replace(/^[\s·|-]+|[\s·|-]+$/g, '').trim();
+    var safeNotes    = notaPembeli ? escapeHtmlSrv_(notaPembeli) : '';
 
     var notesRow = safeNotes
       ? '<tr><td style="padding:8px 0 4px;color:#555;font-size:13px;"><strong>Nota Admin / Admin Note:</strong></td></tr>'
